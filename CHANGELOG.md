@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-23
+
 - Sends anonymous usage statistics to bStats; turn it off in `plugins/bStats/config.yml`
 - Fixed: the benchmark could take over, and delete, a world with the configured name that it had not created
 
