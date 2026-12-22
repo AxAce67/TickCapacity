@@ -43,5 +43,6 @@ By default only operators can use these. The other commands, the settings and ho
 - Paper 1.20.6 to 26.3, or a fork such as Purpur. It does not run on Spigot or Folia
 - Java 21 or newer
 - Messages are in English and Japanese, in the server's language. You can also set `language` in `config.yml`
+- Sends anonymous usage statistics (server version, number of players and the like) to [bStats](https://bstats.org). To turn it off, set `enabled: false` in `plugins/bStats/config.yml`
 
 This is a beta. If something is wrong, please report it on [GitHub](https://github.com/AxAce67/TickCapacity/issues).

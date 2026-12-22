@@ -6,6 +6,7 @@ import org.bukkit.scheduler.BukkitTask;
 import sh.aki.tickcapacity.alert.AlertService;
 import sh.aki.tickcapacity.bench.BenchmarkRunner;
 import sh.aki.tickcapacity.bench.ResultRepository;
+import sh.aki.tickcapacity.bstats.Metrics;
 import sh.aki.tickcapacity.capacity.CapacityService;
 import sh.aki.tickcapacity.command.TickCapacityCommand;
 import sh.aki.tickcapacity.compat.ServerCompat;
@@ -94,6 +95,7 @@ public final class TickCapacityPlugin extends JavaPlugin {
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
                 event.registrar().register("tickcapacity", "TickCapacity performance & capacity tools",
                         List.of("tc"), command));
+        new Metrics(this, 36203);
     }
 
     @Override
