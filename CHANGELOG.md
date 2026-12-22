@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+- Fixed: the benchmark could take over, and delete, a world with the configured name that it had not created
+
 ## 0.1.0 - 2026-11-22
 
 First public beta.

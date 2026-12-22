@@ -10,9 +10,13 @@ import org.bukkit.scheduler.BukkitTask;
 import sh.aki.tickcapacity.compat.ServerCompat;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.logging.Level;
 import java.util.stream.Stream;
@@ -41,8 +45,27 @@ final class BenchmarkWorld {
 
     /** True if a folder with this name exists but was not created by the plugin. */
     boolean conflicts(String name) {
-        Path folder = server.getWorldContainer().toPath().resolve(name);
-        return Files.isDirectory(folder) && !Files.exists(folder.resolve(MARKER));
+        World loaded = server.getWorld(name);
+        if (loaded != null) {
+            return !Files.exists(ServerCompat.worldFolder(loaded).resolve(MARKER));
+        }
+        List<Path> folders = folders(server.getWorldContainer().toPath(), name);
+        return !folders.isEmpty() && folders.stream().noneMatch(f -> Files.exists(f.resolve(MARKER)));
+    }
+
+    /** Folders that hold a world of this name: its own up to 1.21, one inside the main world's since 26.1. */
+    static List<Path> folders(Path container, String name) {
+        List<Path> found = new ArrayList<>();
+        if (Files.isDirectory(container.resolve(name))) {
+            found.add(container.resolve(name));
+        }
+        String id = name.toLowerCase(Locale.ROOT).replace(' ', '_');
+        try (Stream<Path> worlds = Files.list(container)) {
+            worlds.map(w -> w.resolve("dimensions").resolve("minecraft").resolve(id)).filter(Files::isDirectory).forEach(found::add);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return found;
     }
 
     boolean isReleasing() {
@@ -55,8 +78,11 @@ final class BenchmarkWorld {
      * @return null if a world with that name exists and is not ours
      */
     World open(String name, long seed) {
+        // Before creating it: afterwards a world that was there already looks like a new one.
+        if (conflicts(name)) {
+            return null;
+        }
         World existing = server.getWorld(name);
-        long startedAt = System.currentTimeMillis();
         World world = existing != null ? existing : server.createWorld(new WorldCreator(name)
                 .seed(seed)
                 .environment(World.Environment.NORMAL)
@@ -67,12 +93,6 @@ final class BenchmarkWorld {
         }
         Path folder = ServerCompat.worldFolder(world);
         if (!Files.exists(folder.resolve(MARKER))) {
-            if (!createdJustNow(folder, startedAt)) {
-                if (existing == null) {
-                    server.unloadWorld(world, false);
-                }
-                return null;
-            }
             try {
                 Files.writeString(folder.resolve(MARKER), "Created by TickCapacity for benchmarking. Safe to delete.\n");
             } catch (IOException e) {
@@ -88,15 +108,6 @@ final class BenchmarkWorld {
         world.setTime(18000); // night, so zombies and skeletons do not burn
         world.setStorm(false);
         return world;
-    }
-
-    private static boolean createdJustNow(Path folder, long startedAt) {
-        Path levelDat = folder.resolve("level.dat");
-        try {
-            return !Files.exists(levelDat) || Files.getLastModifiedTime(levelDat).toMillis() >= startedAt - 5_000;
-        } catch (IOException e) {
-            return false;
-        }
     }
 
     /**
