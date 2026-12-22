@@ -4,7 +4,7 @@
 
 # TickCapacity
 
-Minecraft サーバーの性能を測り、快適に遊べる人数を推定するプラグイン
+サーバーの重さを測り、何人まで快適に遊べるかを見積もります（Minecraft / Paper・Purpur 用）
 
 [![build](https://img.shields.io/github/actions/workflow/status/AxAce67/TickCapacity/ci.yml?branch=main&label=build)](https://github.com/AxAce67/TickCapacity/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/AxAce67/TickCapacity?include_prereleases&label=release)](https://github.com/AxAce67/TickCapacity/releases) [![license](https://img.shields.io/github/license/AxAce67/TickCapacity)](LICENSE)<br>
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.6%E2%80%9326.3-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)
@@ -13,10 +13,9 @@ Minecraft サーバーの性能を測り、快適に遊べる人数を推定す�
 
 </div>
 
-ダウンロード: [GitHub Releases](https://github.com/AxAce67/TickCapacity/releases)
+ダウンロード: [CraftShelf](https://shelf.aki.sh/p/tickcapacity) · [GitHub Releases](https://github.com/AxAce67/TickCapacity/releases)
 
-Minecraft サーバー（Paper / Purpur）の性能を測り、**快適に遊べる人数（推奨）**と **20 TPS を保てなくなる人数（限界）**を、
-区間と信頼度つきで推定するプラグインです。データが足りないときは、無理に数字を出さずにそう表示します。
+サーバーの重さを測って、何人まで遊べるかを見積もります。快適に遊べる「推奨」の人数と、20 TPS を保てなくなる「限界」の人数が出ます。データが足りないときは、足りないと表示します。
 
 ```
 ━━━━ TickCapacity ━━━━
@@ -24,35 +23,26 @@ Minecraft サーバー（Paper / Purpur）の性能を測り、**快適に遊べ
 人数 12 / 推奨 28 / 限界 49（中）
 ✔ 問題なし
 ➤ あと約2日で精度アップ [開く]
-[人数] [性能] [表示]
-[ベンチ] [レポート] [管理]
 ```
 
-## 動作環境
+## できること
 
-- Paper 1.20.6 〜 26.x（Purpur などの派生版も可）
-- Java 21 以降（使う Paper のバージョンが必要とするもの）
-- 非対応: Spigot（tick の時間を正確に測れないため）、Folia（サーバー全体で1つの tick がないため）
+- 普段どおりに遊んでいる間の記録から、入れる人数を見積もります。数字には、どれくらい確かかも付きます
+- 公開前のサーバーでは、仮想プレイヤーを増やして試すベンチマークが使えます。専用のワールドで動き、いつものワールドには触れません
+- 重い原因と、直し方の案を出します
+- TPS と人数を、ボスバー、アクションバー、タブリストに出しておけます
+- 重い状態が続いたときや、人数が推奨を超えたときに、管理者と Discord へ知らせます
+- グラフ付きのレポートをファイルに書き出せます
 
 ## はじめかた
 
-1. jar を `plugins/` に入れてサーバーを起動します。日本語で表示するには `config.yml` を `language: ja`
-   にします（`auto` ならサーバーの言語設定に合わせます）。
-2. これだけです。起動3分後から、10秒ごとにデータが記録されます。
-3. `/tc` を打ちます。最後の行に、次にやることが表示されます。
+1. jar を `plugins/` に入れてサーバーを起動します。3 分後から、10 秒ごとに記録が始まります。
+2. ゲームで `/tc` と打ちます。最後の行に、次にやることが出ます。使えるのは OP だけです。
+3. あとは普段どおりに遊びます。数日たつと、数字が確かになります。
 
-人数の推定には2つの方法があります。
+待てないときは、だれもいない時間に `/tc bench start` と打つと、3〜6 分でおおよその人数が出ます。仮想プレイヤーは本物より軽いので、数日分の記録から出した人数のほうが確かです。
 
-| | 実データ | ベンチマーク |
-|---|---|---|
-| やること | 何もしない（普段どおり運営する） | 誰もいないときに `/tc bench start` |
-| かかる時間 | 普段のプレイで数日 | 約3〜6分 |
-| 正確さ | 高い（本物のプレイヤーで測るため） | 目安（仮想プレイヤーは本物より軽いため） |
-
-実データが十分に集まると、自動で実データのほうが使われます。ベンチマークは、公開前の目安や、
-ハードウェアの比較に向いています。
-
-## コマンド
+## コマンドと権限
 
 `/tc`（`/tickcapacity` の別名）から、すべての画面にボタンで移動できます。数値にカーソルを合わせると
 詳しい説明が出ます。
@@ -71,7 +61,31 @@ Minecraft サーバー（Paper / Purpur）の性能を測り、**快適に遊べ
 
 どちらの権限も、標準では OP だけが使えます。
 
-## 推定のしくみ
+## 設定
+
+`plugins/TickCapacity/config.yml` の各項目にコメントがあります。よく変えるのは次の項目です。
+
+| 項目 | 標準 | 内容 |
+|---|---|---|
+| `language` | `auto` | `auto`・`en`・`ja` |
+| `estimation.comfortable-mspt` | `30.0` | 快適とみなす平均処理時間 |
+| `estimation.limit-mspt` | `50.0` | 20 TPS を保てなくなる平均処理時間 |
+| `benchmark.max-virtual-players` | `40` | ベンチマークの最大人数 |
+| `benchmark.movement-blocks-per-second` | `0` | 仮想プレイヤーを歩かせて地形を生成させる（例: `4.3`） |
+| `benchmark.progress-display` | `[bossbar]` | `bossbar`・`actionbar`・`tab` から選ぶ |
+| `monitor.default-display` | `[bossbar]` | 引数なしの `/tc monitor` で使う表示先 |
+| `alerts.mspt-threshold` | `45.0` | 30秒平均がこれを超え続けたら通知 |
+| `alerts.discord-webhook` | 空 | Discord の Webhook URL |
+
+## 常時表示とお知らせ
+
+`/tc monitor` で、ボスバー・アクションバー・タブリストに `TPS 20.0 | MSPT 12.3 ms | 14/28`
+（オンライン / 推奨）を表示します。ベンチマークの進み具合も同じ場所に出せます。
+
+処理の重い状態が続いたとき、回復したとき、人数が推奨・限界を超えたとき（信頼度「中」以上の場合のみ）に、
+オンラインの管理者・コンソール・Discord（任意）へ通知します。`/tc admin alert-test` で試せます。
+
+## 見積もりのしくみ
 
 ### 実データ
 
@@ -83,7 +97,7 @@ Minecraft サーバー（Paper / Purpur）の性能を測り、**快適に遊べ
 - 重み付きの直線 `MSPT = 基礎負荷 + k × 人数` を当てはめます。データが十分にあれば上向きに曲がる
   モデルも試し、明らかに合うほうを使います。限界の近くで急に重くなるサーバーでも、限界人数が
   甘くなりにくくなります。
-- **推奨**: 平均 MSPT 30 ms 以下、かつ上位5%が 50 ms 以下。**限界**: 平均 MSPT 50 ms。
+- 推奨: 平均 MSPT 30 ms 以下、かつ上位5%が 50 ms 以下。限界: 平均 MSPT 50 ms。
 - 区間は、回帰の信頼帯と、1時間ごとのまとまりで再サンプリングするブートストラップの、広いほうを
   使います。同じ1時間のサンプルは似ているため、それを無視すると区間が狭くなりすぎるからです。
 - 信頼度は、実測した最大人数からどれだけ離れた予測か、人数の種類の多さ、区間の幅、データの日数で
@@ -107,7 +121,7 @@ Minecraft サーバー（Paper / Purpur）の性能を測り、**快適に遊べ
   空のまま残し、次回は地形を使い回します。
 - `/tc bench start 3` で、3回分をまとめて区間を狭くできます。
 
-**限界について**: 本物のプレイヤーが近くにいないと、Minecraft は Mob の湧きやランダムティックを
+限界について: 本物のプレイヤーが近くにいないと、Minecraft は Mob の湧きやランダムティックを
 省きます。そのため仮想プレイヤーは本物より軽く、十数人を超えると負荷が増えなくなることがよく
 あります。プラグインはこれを自動で見分けて、信頼度を「低」の参考値として表示します。正確な人数は、
 実データのほうが確実です。
@@ -130,29 +144,22 @@ world-settings:
 あると、本物と仮想プレイヤーの1人あたりの負荷の比を `calibration.json` に保存します。以降のベンチマーク
 （たとえばハードウェアを変えたあと）は、この比で本物の人数に換算されます。
 
-## 常時表示とアラート
+## データファイル
 
-`/tc monitor` で、ボスバー・アクションバー・タブリストに `TPS 20.0 | MSPT 12.3 ms | 14/28`
-（オンライン / 推奨）を表示します。ベンチマークの進み具合も同じ場所に出せます。
+```
+plugins/TickCapacity/
+├── config.yml
+├── samples/YYYY-MM-DD.csv      サンプル（1日1ファイル、30日で削除）
+├── results/<id>.json           ベンチマーク結果
+├── calibration.json            ベンチマークの補正値
+└── reports/report-<日時>.md / .html
+```
 
-処理の重い状態が続いたとき、回復したとき、人数が推奨・限界を超えたとき（信頼度「中」以上の場合のみ）に、
-オンラインの管理者・コンソール・Discord（任意）へ通知します。`/tc admin alert-test` で試せます。
+## 動作環境
 
-## 設定
-
-`plugins/TickCapacity/config.yml` の各項目にコメントがあります。よく変えるのは次の項目です。
-
-| 項目 | 標準 | |
-|---|---|---|
-| `language` | `auto` | `auto`・`en`・`ja` |
-| `estimation.comfortable-mspt` | `30.0` | 快適とみなす平均処理時間 |
-| `estimation.limit-mspt` | `50.0` | 20 TPS を保てなくなる平均処理時間 |
-| `benchmark.max-virtual-players` | `40` | ベンチマークの最大人数 |
-| `benchmark.movement-blocks-per-second` | `0` | 仮想プレイヤーを歩かせて地形を生成させる（例: `4.3`） |
-| `benchmark.progress-display` | `[bossbar]` | `bossbar`・`actionbar`・`tab` から選ぶ |
-| `monitor.default-display` | `[bossbar]` | 引数なしの `/tc monitor` で使う表示先 |
-| `alerts.mspt-threshold` | `45.0` | 30秒平均がこれを超え続けたら通知 |
-| `alerts.discord-webhook` | 空 | Discord の Webhook URL |
+- Paper 1.20.6〜26.3、または Purpur などの派生版。Spigot と Folia では動きません
+- Java 21 以降
+- メッセージは日本語と英語。サーバーの言語に合わせます。`config.yml` の `language` で決めることもできます
 
 ## 対応バージョン
 
@@ -167,17 +174,6 @@ Paper 1.20.6 の API でビルドしています。新しい機能は起動時�
 | 権限がない人にコマンドを隠す | 1.21+ | 権限の確認はするが、Tab 補完には出る |
 
 1.20.6、1.21.1、1.21.4、1.21.8、1.21.11、26.1.2、26.2、26.3 で動作を確認しています。
-
-## データファイル
-
-```
-plugins/TickCapacity/
-├── config.yml
-├── samples/YYYY-MM-DD.csv      サンプル（1日1ファイル、30日で削除）
-├── results/<id>.json           ベンチマーク結果
-├── calibration.json            ベンチマークの補正値
-└── reports/report-<日時>.md / .html
-```
 
 ## ビルドとテスト
 

@@ -4,7 +4,7 @@
 
 # TickCapacity
 
-Measures how your Minecraft server performs and estimates how many players it can handle
+Measures your server and estimates how many players it can hold (Minecraft, Paper / Purpur)
 
 [![build](https://img.shields.io/github/actions/workflow/status/AxAce67/TickCapacity/ci.yml?branch=main&label=build)](https://github.com/AxAce67/TickCapacity/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/AxAce67/TickCapacity?include_prereleases&label=release)](https://github.com/AxAce67/TickCapacity/releases) [![license](https://img.shields.io/github/license/AxAce67/TickCapacity)](LICENSE)<br>
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.6%E2%80%9326.3-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)
@@ -13,11 +13,9 @@ Measures how your Minecraft server performs and estimates how many players it ca
 
 </div>
 
-Download: [GitHub Releases](https://github.com/AxAce67/TickCapacity/releases)
+Download: [CraftShelf](https://shelf.aki.sh/en/p/tickcapacity) · [GitHub Releases](https://github.com/AxAce67/TickCapacity/releases)
 
-A Minecraft server plugin (Paper / Purpur) that measures how your server performs and estimates how many players it can handle:
-a **recommended** count (still smooth) and a **limit** (where 20 TPS can no longer be held), each with an
-interval and a confidence level. When there is not enough data, it says so instead of guessing.
+Measures how hard your server is working and estimates how many players fit. You get a recommended number, where the game is still smooth, and a limit, where 20 TPS can no longer be held. If there is not enough data, it says so.
 
 ```
 ━━━━ TickCapacity ━━━━
@@ -25,35 +23,26 @@ interval and a confidence level. When there is not enough data, it says so inste
 Players 12 / rec. 28 / limit 49 (medium)
 ✔ No problems
 ➤ ~2 more day(s) to high confidence [open]
-[Capacity] [Perf] [Live]
-[Bench] [Report] [Admin]
 ```
 
-## Requirements
+## Features
 
-- Paper 1.20.6 – 26.x, or a fork such as Purpur
-- Java 21 or newer (whatever your Paper version needs)
-- Not supported: Spigot (no accurate tick timing), Folia (no single server-wide tick)
+- Works out the number from normal play. Each number also says how sure it is
+- Before your server opens, a benchmark can add virtual players instead. It runs in a world of its own and does not touch yours
+- Shows what is causing lag and what you could do about it
+- Keeps TPS and player counts on screen in the boss bar, action bar or tab list
+- Tells admins, and Discord if you like, when lag goes on for a while or more players are on than recommended
+- Writes a report with charts to a file
 
 ## Getting started
 
-1. Put the jar in `plugins/` and start the server. Set `language: ja` in `config.yml` for Japanese
-   (`auto` follows the server locale).
-2. That's it. Three minutes after startup the plugin records a sample every 10 seconds.
-3. Type `/tc`. The last line always tells you what to do next.
+1. Put the jar in `plugins/` and start the server. After 3 minutes it records a sample every 10 seconds.
+2. Type `/tc` in the game. The last line tells you what to do next. Only operators can use it.
+3. Then just play as usual. After a few days the numbers are reliable.
 
-Two ways to get a capacity estimate:
+If you cannot wait, run `/tc bench start` while nobody is online. It gives a rough number in 3 to 6 minutes. Virtual players are lighter than real ones, so a few days of real play tell you more.
 
-| | Real gameplay | Benchmark |
-|---|---|---|
-| What you do | nothing, just keep the server running | `/tc bench start` while nobody is online |
-| Time | a few days of normal play | about 3–6 minutes |
-| Accuracy | good: measures your players on your world | rough: virtual players are lighter than real ones |
-
-Real data is preferred automatically once it is good enough. The benchmark is useful before launch or to
-compare hardware.
-
-## Commands
+## Commands and permissions
 
 Everything is reachable from `/tc` (alias of `/tickcapacity`) through clickable buttons. Hover over values
 for details.
@@ -72,7 +61,32 @@ for details.
 
 Both permissions default to operators.
 
-## How capacity is estimated
+## Configuration
+
+`plugins/TickCapacity/config.yml`. Every option is commented; the ones you are most likely to change:
+
+| Option | Default | |
+|---|---|---|
+| `language` | `auto` | `auto`, `en` or `ja` |
+| `estimation.comfortable-mspt` | `30.0` | Mean tick time considered smooth |
+| `estimation.limit-mspt` | `50.0` | Mean tick time at which 20 TPS breaks |
+| `benchmark.max-virtual-players` | `40` | Upper bound for the benchmark |
+| `benchmark.movement-blocks-per-second` | `0` | Let virtual players walk and generate terrain (e.g. `4.3`) |
+| `benchmark.progress-display` | `[bossbar]` | Any of `bossbar`, `actionbar`, `tab` |
+| `monitor.default-display` | `[bossbar]` | Used by `/tc monitor` without arguments |
+| `alerts.mspt-threshold` | `45.0` | Alert when the 30-second average stays above this |
+| `alerts.discord-webhook` | empty | Discord webhook URL |
+
+## Live display and alerts
+
+`/tc monitor` shows `TPS 20.0 | MSPT 12.3 ms | 14/28` (online / recommended) in the boss bar, action bar
+and/or tab list. Benchmark progress can use the same displays.
+
+Alerts go to online admins, the console and optionally a Discord webhook when tick time stays high, when
+it recovers, and when the player count passes the recommended or limit estimate (only with medium or
+better confidence). `/tc admin alert-test` sends a test alert.
+
+## How the estimate works
 
 ### From real gameplay
 
@@ -84,7 +98,7 @@ loaded chunks, entities and newly generated chunks.
 - A weighted line `MSPT = base + k × players` is fitted. With enough data an upward-curving model is also
   tried and used when it fits clearly better, so the limit is not optimistic on servers that degrade
   quickly near saturation.
-- **Recommended**: mean MSPT ≤ 30 ms and 95th percentile ≤ 50 ms. **Limit**: mean MSPT 50 ms.
+- Recommended: mean MSPT ≤ 30 ms and 95th percentile ≤ 50 ms. Limit: mean MSPT 50 ms.
 - The interval is the wider of the regression band and a bootstrap over one-hour blocks. Samples taken in
   the same hour are not independent, and ignoring that makes intervals far too narrow.
 - Confidence depends on how far the answer is extrapolated beyond the busiest measured hour, how many
@@ -109,7 +123,7 @@ virtual player is a square of ticking chunks the size of your simulation distanc
   empty afterwards so the next run can reuse its terrain.
 - `/tc bench start 3` pools three runs for a narrower interval.
 
-**Limitation.** Without a real player nearby, Minecraft skips mob spawning and random ticks in a chunk, so
+Limitation. Without a real player nearby, Minecraft skips mob spawning and random ticks in a chunk, so
 virtual players are lighter than real ones and the load often stops growing after a dozen or so. The plugin
 detects this, marks the result as low confidence and shows it as a rough guide. Real gameplay data is
 always the better source.
@@ -133,30 +147,22 @@ Once real data reaches medium confidence and a benchmark exists on the same hard
 distance, the ratio between real and virtual per-player cost is stored in `calibration.json`. Later
 benchmarks, for example after a hardware upgrade, are then converted to real-player numbers.
 
-## Live display and alerts
+## Data files
 
-`/tc monitor` shows `TPS 20.0 | MSPT 12.3 ms | 14/28` (online / recommended) in the boss bar, action bar
-and/or tab list. Benchmark progress can use the same displays.
+```
+plugins/TickCapacity/
+├── config.yml
+├── samples/YYYY-MM-DD.csv      samples, one file per day (deleted after 30 days)
+├── results/<id>.json           benchmark results
+├── calibration.json            benchmark calibration
+└── reports/report-<time>.md / .html
+```
 
-Alerts go to online admins, the console and optionally a Discord webhook when tick time stays high, when
-it recovers, and when the player count passes the recommended or limit estimate (only with medium or
-better confidence). `/tc admin alert-test` sends a test alert.
+## Requirements
 
-## Configuration
-
-`plugins/TickCapacity/config.yml`. Every option is commented; the ones you are most likely to change:
-
-| Option | Default | |
-|---|---|---|
-| `language` | `auto` | `auto`, `en` or `ja` |
-| `estimation.comfortable-mspt` | `30.0` | Mean tick time considered smooth |
-| `estimation.limit-mspt` | `50.0` | Mean tick time at which 20 TPS breaks |
-| `benchmark.max-virtual-players` | `40` | Upper bound for the benchmark |
-| `benchmark.movement-blocks-per-second` | `0` | Let virtual players walk and generate terrain (e.g. `4.3`) |
-| `benchmark.progress-display` | `[bossbar]` | Any of `bossbar`, `actionbar`, `tab` |
-| `monitor.default-display` | `[bossbar]` | Used by `/tc monitor` without arguments |
-| `alerts.mspt-threshold` | `45.0` | Alert when the 30-second average stays above this |
-| `alerts.discord-webhook` | empty | Discord webhook URL |
+- Paper 1.20.6 to 26.3, or a fork such as Purpur. It does not run on Spigot or Folia
+- Java 21 or newer
+- Messages are in English and Japanese, in the server's language. You can also set `language` in `config.yml`
 
 ## Compatibility
 
@@ -171,17 +177,6 @@ present (the log shows `Server features: ...`).
 | Command hidden without permission | 1.21+ | still enforced, but listed in tab completion |
 
 Tested on 1.20.6, 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2, 26.2 and 26.3.
-
-## Data files
-
-```
-plugins/TickCapacity/
-├── config.yml
-├── samples/YYYY-MM-DD.csv      samples, one file per day (deleted after 30 days)
-├── results/<id>.json           benchmark results
-├── calibration.json            benchmark calibration
-└── reports/report-<time>.md / .html
-```
 
 ## Building and testing
 
