@@ -88,64 +88,32 @@ better confidence). `/tc admin alert-test` sends a test alert.
 
 ## How the estimate works
 
-### From real gameplay
+A Minecraft server does its work 20 times a second. As long as each round takes no more than 50 milliseconds, there is no
+lag. TickCapacity finds out how much longer a round takes as players join, and works out how many fit.
 
-Each 10-second sample stores the online player count with the tick time distribution, CPU, memory, GC,
-loaded chunks, entities and newly generated chunks.
+### From everyday play
 
-- Samples are grouped by player count and the median tick time (MSPT) of each group is used, so autosaves
-  and other spikes do not distort the result.
-- A weighted line `MSPT = base + k × players` is fitted. With enough data an upward-curving model is also
-  tried and used when it fits clearly better, so the limit is not optimistic on servers that degrade
-  quickly near saturation.
-- Recommended: mean MSPT ≤ 30 ms and 95th percentile ≤ 50 ms. Limit: mean MSPT 50 ms.
-- The interval is the wider of the regression band and a bootstrap over one-hour blocks. Samples taken in
-  the same hour are not independent, and ignoring that makes intervals far too narrow.
-- Confidence depends on how far the answer is extrapolated beyond the busiest measured hour, how many
-  different player counts were seen, the interval width and the length of the history (less than 3 days
-  caps it at "medium").
+Every 10 seconds it stores the number of players, the time per round (MSPT) and more. From how the two go together it gives:
 
-`/tc capacity` also shows how capacity changes with play style (quiet, typical, lots of exploration) and
-which hours are busiest.
+- **Recommended**: 30 ms or less on average, and hardly ever over 50 ms
+- **Limit**: 50 ms on average
+
+Each answer is marked low, medium or high confidence. It rises with busier hours and more days of play; until there are 3
+days of records it is "medium" at most.
 
 ### Benchmark
 
-`/tc bench start` adds virtual players in a separate world (`tickcapacity_benchmark`, fixed seed). A
-virtual player is a square of ticking chunks the size of your simulation distance plus 45 mobs (configurable).
+`/tc bench start` adds virtual players bit by bit in a world of its own, `tickcapacity_benchmark`, to see where it gets too
+heavy. Your worlds are never touched.
 
-- Stage sizes adapt: large steps while there is headroom, small ones near the limit.
-- Before each measurement it waits until the server has settled after loading the new chunks.
-- It keeps going until mean MSPT reaches the limit, the heap would no longer fit more players, or the
-  configured maximum (40) is reached. Load that is too heavy while being added is rolled back and a smaller
-  step is tried. These are normal endings and the result says which limit was hit.
-- It stops right away if someone else joins (unless started with `force`) or the heap is about to run out.
-- Mobs are never saved to disk, your worlds are never touched, and the benchmark world stays loaded but
-  empty afterwards so the next run can reuse its terrain.
-- `/tc bench start 3` pools three runs for a narrower interval.
+- It ends when it reaches the limit, when no more players fit in memory, or at the highest number you allow (40). The result
+  says which.
+- It stops right away if someone joins. Start it with `force` to keep going.
+- `/tc bench start 3` measures three times, for a steadier result.
 
-Limitation. Without a real player nearby, Minecraft skips mob spawning and random ticks in a chunk, so
-virtual players are lighter than real ones and the load often stops growing after a dozen or so. The plugin
-detects this, marks the result as low confidence and shows it as a rough guide. Real gameplay data is
-always the better source.
+Virtual players are lighter than real ones, so take the result as a rough guide. Records of real play are more reliable.
 
-For more realistic benchmarks, disable entity activation range for the benchmark world in `spigot.yml` and
-restart:
-
-```yaml
-world-settings:
-  tickcapacity_benchmark:
-    entity-activation-range:
-      animals: 0
-      monsters: 0
-      raiders: 0
-      misc: 0
-```
-
-### Calibration
-
-Once real data reaches medium confidence and a benchmark exists on the same hardware and view/simulation
-distance, the ratio between real and virtual per-player cost is stored in `calibration.json`. Later
-benchmarks, for example after a hardware upgrade, are then converted to real-player numbers.
+The maths, and a setting that makes the benchmark more realistic, are in [docs/estimate.md](docs/estimate.md).
 
 ## Data files
 
