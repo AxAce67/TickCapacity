@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+- Fixed: 0.1.2 showed up as 0.1.0 in `/plugins`
+
 ## 0.1.2 - 2026-12-23
 
 - The hours chart in `/tc capacity` shows all 24 hours, with bars of equal width, instead of a lone square when there is little data

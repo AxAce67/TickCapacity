@@ -44,6 +44,8 @@ tasks {
 
     processResources {
         val props = mapOf("version" to version)
+        // Without this, a new version alone does not write plugin.yml again.
+        inputs.properties(props)
         filesMatching("plugin.yml") {
             expand(props)
         }
