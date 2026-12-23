@@ -1,21 +1,30 @@
 Measures how hard your server is working and estimates how many players fit. You get a recommended number, where the game is still smooth, and a limit, where 20 TPS can no longer be held. If there is not enough data, it says so.
 
-```
-━━━━ TickCapacity ━━━━
-● Smooth  TPS 20.0 · load 24%
-Players 12 / rec. 28 / limit 49 (medium)
-✔ No problems
-➤ ~2 more day(s) to high confidence [open]
-```
+## What it shows
+
+### How things are, and how many players fit
+
+![The /tc screen](https://shelf.aki.sh/media/ffd6222b972b894f8a376994a8a5e569b065ce641c801e7c83460c7e3c2b3932)
+
+`/tc` shows how hard the server is working, the recommended number and the limit, and what to do next. The numbers come from normal play, and each one also says how sure it is.
+
+### Try it before you open
+
+![A benchmark running](https://shelf.aki.sh/media/da9fdddb926011515043d1b053e0d3d042379d9d01173a1c5002b346898c3384)
+
+Before your server opens, a benchmark can add virtual players instead. It runs in a world of its own and does not touch yours.
+
+### Report
+
+![The report: how many players the server can take](https://shelf.aki.sh/media/db6c5547e4b93b14cc246ed34dcc521d3d1fe57afdd3d83085012ce4baf8c0e5)
+
+Write a report with charts to a file.
 
 ## Features
 
-- Works out the number from normal play. Each number also says how sure it is
-- Before your server opens, a benchmark can add virtual players instead. It runs in a world of its own and does not touch yours
 - Shows what is causing lag and what you could do about it
 - Keeps TPS and player counts on screen in the boss bar, action bar or tab list
 - Tells admins, and Discord if you like, when lag goes on for a while or more players are on than recommended
-- Writes a report with charts to a file
 
 ## Getting started
 
