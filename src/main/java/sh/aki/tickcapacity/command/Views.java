@@ -168,7 +168,7 @@ final class Views {
                     String.join("\n", InsightFormatter.activityPlain(m, a))));
         }
         HourlyProfile h = s.hourly();
-        h.peakPlayers().ifPresent(peak -> sender.sendMessage(hover(m.get("ui.cap.hours", hourSpark(h), peak.hour(),
+        h.peakPlayers().ifPresent(peak -> sender.sendMessage(hover(m.get("ui.cap.hours", InsightFormatter.sparkline(h, true), peak.hour(),
                         h.quietest().map(q -> Integer.toString(q.hour())).orElse("-")),
                 m.plain("ui.hover.hours", peak.hour(), f1(peak.avgPlayers()), peak.maxPlayers()))));
         sender.sendMessage(m.get("ui.cap.buttons"));
@@ -384,22 +384,6 @@ final class Views {
     /** 12 ms is 24% of the 50 ms budget. */
     private String load(double mspt) {
         return f0(Math.max(0, mspt) / th().limitMspt() * 100);
-    }
-
-    private static String hourSpark(HourlyProfile p) {
-        char[] spark = {'▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'};
-        double max = p.hours().stream().filter(h -> h.samples() > 0).mapToDouble(HourlyProfile.Hour::avgPlayers)
-                .max().orElse(0);
-        StringBuilder sb = new StringBuilder();
-        for (HourlyProfile.Hour h : p.hours()) {
-            if (h.samples() == 0) {
-                sb.append(' ');
-            } else {
-                int i = max > 0 ? (int) Math.round(h.avgPlayers() / max * 7) : 0;
-                sb.append(spark[Math.clamp(i, 0, 7)]);
-            }
-        }
-        return sb.toString();
     }
 
     static String color(Finding.Severity s) {

@@ -1,6 +1,8 @@
 package sh.aki.tickcapacity.report;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.format.NamedTextColor;
 import sh.aki.tickcapacity.core.analysis.HourlyProfile;
 import sh.aki.tickcapacity.core.estimate.ActivityAnalyzer;
 import sh.aki.tickcapacity.core.estimate.Calibration;
@@ -12,7 +14,8 @@ import java.util.Locale;
 
 public final class InsightFormatter {
 
-    private static final char[] SPARK = {'▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'};
+    /** Without the half and full block: the game draws those two wider than the others. */
+    private static final char[] SPARK = {'▁', '▂', '▃', '▅', '▆', '▇'};
 
     private record Line(String key, Object[] args) {
     }
@@ -70,25 +73,25 @@ public final class InsightFormatter {
         return out;
     }
 
-    /** One character per hour; a space where there is no data. */
-    static String sparkline(HourlyProfile p, boolean players) {
+    /** One bar per hour; a dark, flat one where there is no data. */
+    public static Component sparkline(HourlyProfile p, boolean players) {
         double max = 0;
         for (HourlyProfile.Hour h : p.hours()) {
             if (h.samples() > 0) {
                 max = Math.max(max, players ? h.avgPlayers() : h.medianMspt());
             }
         }
-        StringBuilder sb = new StringBuilder(24);
+        TextComponent.Builder out = Component.text();
         for (HourlyProfile.Hour h : p.hours()) {
             if (h.samples() == 0) {
-                sb.append(' ');
+                out.append(Component.text(SPARK[0], NamedTextColor.DARK_GRAY));
                 continue;
             }
             double v = players ? h.avgPlayers() : h.medianMspt();
             int idx = max > 0 ? (int) Math.round(v / max * (SPARK.length - 1)) : 0;
-            sb.append(SPARK[Math.clamp(idx, 0, SPARK.length - 1)]);
+            out.append(Component.text(SPARK[Math.clamp(idx, 0, SPARK.length - 1)]));
         }
-        return sb.toString();
+        return out.build();
     }
 
 

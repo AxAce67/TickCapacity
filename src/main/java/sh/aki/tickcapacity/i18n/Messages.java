@@ -2,6 +2,7 @@ package sh.aki.tickcapacity.i18n;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 import java.util.Locale;
 import java.util.MissingResourceException;
@@ -61,10 +62,15 @@ public final class Messages {
 
     private static String substitute(String template, boolean escape, Object... args) {
         for (int i = 0; i < args.length; i++) {
-            String value = String.valueOf(args[i]);
-            if (escape) {
-                // A straight quote would end a quoted tag argument such as a hover text.
-                value = MM.escapeTags(value).replace('\'', '\u2019');
+            String value;
+            if (args[i] instanceof Component c) {
+                value = escape ? MM.serialize(c) : PlainTextComponentSerializer.plainText().serialize(c);
+            } else {
+                value = String.valueOf(args[i]);
+                if (escape) {
+                    // A straight quote would end a quoted tag argument such as a hover text.
+                    value = MM.escapeTags(value).replace('\'', '\u2019');
+                }
             }
             template = template.replace("{" + i + "}", value);
         }
