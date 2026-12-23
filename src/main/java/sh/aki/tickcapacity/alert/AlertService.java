@@ -59,7 +59,11 @@ public final class AlertService {
     }
 
     public void tick() {
-        if (config == null || !config.enabled() || benchmarkRunning.getAsBoolean() || sh.aki.tickcapacity.compat.ServerCompat.isPaused(server)) {
+        if (config == null) {
+            return;
+        }
+        if (!config.enabled() || benchmarkRunning.getAsBoolean() || sh.aki.tickcapacity.compat.ServerCompat.isPaused(server)) {
+            evaluator.interrupt();
             return; // the benchmark raises MSPT on purpose
         }
         TickSummary recent = ticks.recent(30);

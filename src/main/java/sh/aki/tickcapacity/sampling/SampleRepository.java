@@ -5,6 +5,7 @@ import sh.aki.tickcapacity.core.storage.SampleCsv;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,6 +27,7 @@ public final class SampleRepository {
     private final Path dir;
     private final Logger logger;
     private final ZoneId zone = ZoneId.systemDefault();
+    private Path lastFile;
 
     public SampleRepository(Path dir, Logger logger) {
         this.dir = dir;
@@ -37,17 +39,32 @@ public final class SampleRepository {
         try {
             Files.createDirectories(dir);
             boolean fresh = Files.notExists(file);
+            boolean cutOff = !fresh && !file.equals(lastFile) && isCutOff(file);
             try (BufferedWriter w = Files.newBufferedWriter(file, StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
                 if (fresh) {
                     w.write(SampleCsv.HEADER);
                     w.newLine();
+                } else if (cutOff) {
+                    w.newLine();
                 }
                 w.write(SampleCsv.encode(sample));
                 w.newLine();
             }
+            lastFile = file;
         } catch (IOException e) {
             logger.log(Level.WARNING, "Could not write sample to " + file, e);
+        }
+    }
+
+    /** A crash can leave half a row at the end, which would swallow the next one. */
+    private static boolean isCutOff(Path file) throws IOException {
+        try (RandomAccessFile f = new RandomAccessFile(file.toFile(), "r")) {
+            if (f.length() == 0) {
+                return false;
+            }
+            f.seek(f.length() - 1);
+            return f.read() != '\n';
         }
     }
 

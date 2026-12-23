@@ -1,5 +1,7 @@
 package sh.aki.tickcapacity;
 
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -21,6 +23,8 @@ import sh.aki.tickcapacity.monitor.TickMonitor;
 import sh.aki.tickcapacity.sampling.SampleRepository;
 import sh.aki.tickcapacity.sampling.Sampler;
 
+import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -30,6 +34,7 @@ import java.util.logging.Level;
 
 public final class TickCapacityPlugin extends JavaPlugin {
 
+    private static final long PURGE_TICKS = 20L * 60 * 60 * 6;
     private static final long CAPACITY_REFRESH_TICKS = 20L * 60 * 5;
 
     private ExecutorService io;
@@ -79,7 +84,7 @@ public final class TickCapacityPlugin extends JavaPlugin {
         benchmark = new BenchmarkRunner(this, tickMonitor, jvm, chunkCounter, results, displays, io, this::hardware,
                 () -> settings.useCalibration() && capacity.snapshot() != null ? capacity.snapshot().calibration() : null,
                 this::refreshCapacityAsync, settings, messages);
-        alerts = new AlertService(getServer(), tickMonitor, capacity, benchmark::isRunning, getLogger());
+        alerts = new AlertService(getServer(), tickMonitor, capacity, benchmark::isBusy, getLogger());
         alerts.configure(settings.alerts(), messages);
         startSampler();
         checkActivationRangeAsync();
@@ -90,6 +95,12 @@ public final class TickCapacityPlugin extends JavaPlugin {
             displays.render();
         }, 20L, 20L);
         getServer().getScheduler().runTaskTimer(this, this::refreshCapacityAsync, 20L * 30, CAPACITY_REFRESH_TICKS);
+
+        getServer().getScheduler().runTaskTimer(this, () -> {
+            int days = settings.sampling().retentionDays();
+            io.execute(() -> samples.purge(days));
+        }, PURGE_TICKS, PURGE_TICKS);
+        getServer().getOnlinePlayers().forEach(monitorService::restore); // after /reload
 
         TickCapacityCommand command = new TickCapacityCommand(this);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
@@ -119,8 +130,20 @@ public final class TickCapacityPlugin extends JavaPlugin {
         }
     }
 
-    /** A running benchmark keeps the settings it started with. */
-    public void reload() {
+    /**
+     * A running benchmark keeps the settings it started with.
+     *
+     * @return false if config.yml cannot be read; the settings then stay as they were
+     */
+    public boolean reload() {
+        try {
+            new YamlConfiguration().load(dataPath().resolve("config.yml").toFile());
+        } catch (FileNotFoundException e) {
+            saveDefaultConfig();
+        } catch (IOException | InvalidConfigurationException e) {
+            getLogger().warning("config.yml: " + e.getMessage());
+            return false;
+        }
         reloadConfig();
         loadSettings();
         benchmark.reconfigure(settings, messages);
@@ -129,6 +152,7 @@ public final class TickCapacityPlugin extends JavaPlugin {
         startSampler();
         refreshCapacityAsync();
         checkActivationRangeAsync();
+        return true;
     }
 
     private void checkActivationRangeAsync() {
@@ -155,7 +179,7 @@ public final class TickCapacityPlugin extends JavaPlugin {
 
     private void startSampler() {
         Settings.Sampling s = settings.sampling();
-        sampler = new Sampler(getServer(), tickMonitor, jvm, chunkCounter, samples, io, benchmark::isRunning,
+        sampler = new Sampler(getServer(), tickMonitor, jvm, chunkCounter, samples, io, benchmark::isBusy,
                 s.startupGraceSeconds(), s.enabled());
         long period = s.intervalSeconds() * 20L;
         samplerTask = getServer().getScheduler().runTaskTimer(this, sampler, period, period);

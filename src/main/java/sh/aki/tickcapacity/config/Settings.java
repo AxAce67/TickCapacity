@@ -74,8 +74,12 @@ public record Settings(
             warnings.add("estimation.confidence-level must be in (0.5, 1); using 0.95");
             confidence = 0.95;
         }
-        Thresholds thresholds = new Thresholds(limit, comfortable,
-                c.getDouble("estimation.comfortable-p95-mspt", 50.0), confidence,
+        double comfortableP95 = c.getDouble("estimation.comfortable-p95-mspt", 50.0);
+        if (!(comfortableP95 > 0)) {
+            warnings.add("estimation.comfortable-p95-mspt must be above 0; using 50");
+            comfortableP95 = 50.0;
+        }
+        Thresholds thresholds = new Thresholds(limit, comfortable, comfortableP95, confidence,
                 clamp(c.getInt("estimation.min-samples", 30), 5, 100_000, "estimation.min-samples", warnings),
                 clamp(c.getInt("estimation.min-samples-per-player-count", 3), 1, 1000,
                         "estimation.min-samples-per-player-count", warnings),
@@ -130,7 +134,7 @@ public record Settings(
 
         String webhook = c.getString("alerts.discord-webhook", "");
         webhook = webhook == null ? "" : webhook.trim();
-        if (!webhook.isEmpty() && !webhook.matches("https://(canary\\.|ptb\\.)?discord(app)?\\.com/api/webhooks/\\S+")) {
+        if (!webhook.isEmpty() && !webhook.matches("https://(canary\\.|ptb\\.)?discord(app)?\\.com/api/(v\\d+/)?webhooks/[\\w/-]+(\\?[\\w=&-]*)?")) {
             warnings.add("alerts.discord-webhook is not a Discord webhook URL; webhook disabled");
             webhook = "";
         }

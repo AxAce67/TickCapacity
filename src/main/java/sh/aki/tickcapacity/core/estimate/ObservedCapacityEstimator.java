@@ -12,6 +12,8 @@ import sh.aki.tickcapacity.core.stats.Stats;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -167,21 +169,22 @@ public final class ObservedCapacityEstimator {
         for (Sample s : samples) {
             byBlock.computeIfAbsent(Math.floorDiv(s.epochMillis(), BLOCK_MS), k -> new ArrayList<>()).add(s);
         }
-        List<List<Sample>> blocks = new ArrayList<>(byBlock.values());
-        if (blocks.size() < MIN_BLOCKS_FOR_BOOTSTRAP) {
+        int blocks = byBlock.size();
+        if (blocks < MIN_BLOCKS_FOR_BOOTSTRAP) {
             return null;
         }
+        List<SortedGroup> sorted = sortedGroups(byBlock.values());
         int reps = Math.clamp(20_000_000L / Math.max(1, samples.size()), 50, 200);
         Random rnd = new Random(42); // deterministic: the same data always gives the same answer
         List<Double> rec = new ArrayList<>();
         List<Double> lim = new ArrayList<>();
         List<Double> slopes = new ArrayList<>();
         for (int r = 0; r < reps; r++) {
-            List<Sample> resampled = new ArrayList<>(samples.size());
-            for (int b = 0; b < blocks.size(); b++) {
-                resampled.addAll(blocks.get(rnd.nextInt(blocks.size())));
+            int[] drawn = new int[blocks];
+            for (int b = 0; b < blocks; b++) {
+                drawn[rnd.nextInt(blocks)]++;
             }
-            List<LoadPoint> groups = group(resampled);
+            List<LoadPoint> groups = resample(sorted, drawn);
             if (groups.size() < 3) {
                 continue;
             }
@@ -198,6 +201,80 @@ public final class ObservedCapacityEstimator {
         double alpha = (1 - thresholds.confidence()) / 2;
         double[] finiteSlopes = slopes.stream().mapToDouble(Double::doubleValue).filter(Double::isFinite).toArray();
         return new Bootstrap(percentileRange(rec, alpha), percentileRange(lim, alpha), stdDev(finiteSlopes));
+    }
+
+    /** Values in ascending order, each with the hour block it came from. */
+    private record Sorted(double[] values, int[] blocks) {
+
+        static Sorted of(List<double[]> valueAndBlock) {
+            List<double[]> s = new ArrayList<>(valueAndBlock);
+            s.sort(Comparator.comparingDouble(v -> v[0]));
+            return new Sorted(s.stream().mapToDouble(v -> v[0]).toArray(), s.stream().mapToInt(v -> (int) v[1]).toArray());
+        }
+
+        int count(int[] drawn) {
+            int n = 0;
+            for (int b : blocks) {
+                n += drawn[b];
+            }
+            return n;
+        }
+
+        /** The median when block b was drawn {@code drawn[b]} times; {@code n} is {@link #count}. */
+        double median(int[] drawn, int n) {
+            int lower = (n - 1) / 2;
+            int seen = 0;
+            for (int i = 0; i < values.length; i++) {
+                seen += drawn[blocks[i]];
+                if (seen > lower) {
+                    if (n % 2 == 1 || seen > lower + 1) {
+                        return values[i];
+                    }
+                    int j = i + 1;
+                    while (drawn[blocks[j]] == 0) {
+                        j++;
+                    }
+                    return values[i] + (values[j] - values[i]) * 0.5;
+                }
+            }
+            return Double.NaN;
+        }
+    }
+
+    private record SortedGroup(int players, Sorted means, Sorted p95s) {
+    }
+
+    /** Sorted once, so that each of the many resamples only has to count. */
+    private static List<SortedGroup> sortedGroups(Collection<List<Sample>> blocks) {
+        Map<Integer, List<double[]>> means = new TreeMap<>();
+        Map<Integer, List<double[]>> p95s = new TreeMap<>();
+        int b = 0;
+        for (List<Sample> block : blocks) {
+            for (Sample s : block) {
+                means.computeIfAbsent(s.players(), k -> new ArrayList<>()).add(new double[]{s.ticks().meanMs(), b});
+                List<double[]> p = p95s.computeIfAbsent(s.players(), k -> new ArrayList<>());
+                if (!Double.isNaN(s.ticks().p95Ms())) {
+                    p.add(new double[]{s.ticks().p95Ms(), b});
+                }
+            }
+            b++;
+        }
+        List<SortedGroup> out = new ArrayList<>();
+        means.forEach((players, m) -> out.add(new SortedGroup(players, Sorted.of(m), Sorted.of(p95s.get(players)))));
+        return out;
+    }
+
+    /** What {@link #group} gives for the drawn blocks. */
+    private List<LoadPoint> resample(List<SortedGroup> sorted, int[] drawn) {
+        List<LoadPoint> groups = new ArrayList<>();
+        for (SortedGroup g : sorted) {
+            int n = g.means().count(drawn);
+            if (n >= thresholds.minSamplesPerGroup()) {
+                groups.add(new LoadPoint(g.players(), g.means().median(drawn, n),
+                        g.p95s().median(drawn, g.p95s().count(drawn)), n));
+            }
+        }
+        return groups;
     }
 
     /** {recommended, limit, slope}, or null if the fit fails. */

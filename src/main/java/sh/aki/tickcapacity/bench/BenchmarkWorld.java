@@ -21,6 +21,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.DoubleSupplier;
 import java.util.logging.Level;
 import java.util.stream.Stream;
@@ -47,6 +48,7 @@ final class BenchmarkWorld {
     private World releasing;
     private boolean deleting;
     private BukkitTask release;
+    private final AtomicInteger deletingFolders = new AtomicInteger();
 
     BenchmarkWorld(Plugin plugin, Executor io, DoubleSupplier heapUsed) {
         this.heapUsed = heapUsed;
@@ -81,7 +83,7 @@ final class BenchmarkWorld {
     }
 
     boolean isReleasing() {
-        return releasing != null && server.getWorld(releasing.getUID()) != null;
+        return deletingFolders.get() > 0 || releasing != null && server.getWorld(releasing.getUID()) != null;
     }
 
     /**
@@ -211,7 +213,7 @@ final class BenchmarkWorld {
     /** Finishes a pending release immediately (plugin disable). */
     void releaseNow() {
         stopRelease();
-        if (isReleasing()) {
+        if (releasing != null && server.getWorld(releasing.getUID()) != null) {
             releasing.removePluginChunkTickets(plugin);
             if (deleting) {
                 unload(releasing, true);
@@ -224,7 +226,14 @@ final class BenchmarkWorld {
         Path folder = ServerCompat.worldFolder(world);
         boolean unloaded = server.unloadWorld(world, !delete);
         if (unloaded && delete && Files.exists(folder.resolve(MARKER))) {
-            io.execute(() -> deleteRecursively(folder));
+            deletingFolders.incrementAndGet(); // a new run must not create the world while its folder is going
+            io.execute(() -> {
+                try {
+                    deleteRecursively(folder);
+                } finally {
+                    deletingFolders.decrementAndGet();
+                }
+            });
         }
     }
 
@@ -233,7 +242,7 @@ final class BenchmarkWorld {
             for (Path p : walk.sorted(Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(p);
             }
-        } catch (IOException e) {
+        } catch (IOException | UncheckedIOException e) {
             plugin.getLogger().log(Level.WARNING, "Could not delete benchmark world " + root, e);
         }
     }

@@ -66,7 +66,13 @@ public final class ResultRepository {
             return Optional.empty();
         }
         try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            return Optional.ofNullable(GSON.fromJson(r, BenchmarkResult.class));
+            BenchmarkResult result = GSON.fromJson(r, BenchmarkResult.class);
+            if (result == null || result.estimate() == null || result.stages() == null || result.status() == null
+                    || result.hardware() == null || result.parameters() == null) {
+                logger.warning("Benchmark result " + file + " is incomplete; ignoring it");
+                return Optional.empty();
+            }
+            return Optional.of(result);
         } catch (IOException | JsonParseException e) {
             logger.log(Level.WARNING, "Could not read benchmark result " + file, e);
             return Optional.empty();

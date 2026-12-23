@@ -78,7 +78,9 @@ public final class JvmMetrics {
             }
             MemoryUsage after = pool.getCollectionUsage();
             if (after != null) {
-                used += after.getUsed();
+                // G1 reports 0 for the old generation until it is first collected, however much is in it.
+                boolean neverCollected = after.getUsed() == 0 && pool.getName().contains("Old");
+                used += neverCollected ? pool.getUsage().getUsed() : after.getUsed();
                 any = true;
             }
         }

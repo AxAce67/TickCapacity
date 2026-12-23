@@ -126,20 +126,25 @@ public final class TickCapacityCommand implements BasicCommand {
         return options.stream().filter(s -> s.startsWith(last)).toList();
     }
 
-    private void withFreshSnapshot(Consumer<CapacityService.Snapshot> then) {
+    private void withFreshSnapshot(CommandSender sender, Consumer<CapacityService.Snapshot> then) {
         var settings = plugin.settings();
         HardwareInfo hw = plugin.hardware();
         plugin.io().execute(() -> {
-            CapacityService.Snapshot s = plugin.capacity().compute(settings.thresholds(), settings.historyDays(), hw,
-                    settings.useCalibration());
-            plugin.sync(() -> then.accept(s));
+            try {
+                CapacityService.Snapshot s = plugin.capacity().compute(settings.thresholds(), settings.historyDays(),
+                        hw, settings.useCalibration());
+                plugin.sync(() -> then.accept(s));
+            } catch (RuntimeException e) {
+                plugin.getLogger().log(Level.SEVERE, "Could not calculate the capacity", e);
+                plugin.sync(() -> sender.sendMessage(plugin.messages().forReader(sender).get("ui.computing-failed")));
+            }
         });
     }
 
     private void capacity(CommandSender sender, String[] args) {
         boolean details = args.length > 0 && args[0].toLowerCase(Locale.ROOT).startsWith("detail");
         sender.sendMessage(plugin.messages().forReader(sender).get("ui.computing"));
-        withFreshSnapshot(s -> views(sender).capacity(sender, s, details));
+        withFreshSnapshot(sender, s -> views(sender).capacity(sender, s, details));
     }
 
     private void monitor(CommandSender sender, String[] args) {
@@ -287,11 +292,11 @@ public final class TickCapacityCommand implements BasicCommand {
         Path dir = plugin.dataPath().resolve("reports");
         String version = plugin.getPluginMeta().getVersion();
         plugin.io().execute(() -> {
-            CapacityService.Snapshot snap = plugin.capacity().compute(settings.thresholds(), settings.historyDays(), hw,
-                    settings.useCalibration());
-            ReportWriter.ReportData data = new ReportWriter.ReportData(version, hw, last60, tps, online, snap,
-                    findings, spark, settings.thresholds());
             try {
+                CapacityService.Snapshot snap = plugin.capacity().compute(settings.thresholds(), settings.historyDays(),
+                        hw, settings.useCalibration());
+                ReportWriter.ReportData data = new ReportWriter.ReportData(version, hw, last60, tps, online, snap,
+                        findings, spark, settings.thresholds());
                 ReportWriter.Written files = ReportWriter.write(dir, data, m);
                 Path root = plugin.getServer().getWorldContainer().toPath().toAbsolutePath();
                 String md = root.relativize(files.markdown().toAbsolutePath()).toString();
@@ -309,8 +314,8 @@ public final class TickCapacityCommand implements BasicCommand {
         String action = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         switch (action) {
             case "reload" -> {
-                plugin.reload();
-                sender.sendMessage(plugin.messages().forReader(sender).get("reloaded"));
+                boolean read = plugin.reload();
+                sender.sendMessage(plugin.messages().forReader(sender).get(read ? "reloaded" : "reload-failed"));
             }
             case "alerts" -> {
                 var a = plugin.settings().alerts();

@@ -105,7 +105,11 @@ public final class MonitorService implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        Player p = event.getPlayer();
+        restore(event.getPlayer());
+    }
+
+    /** Shows the display again to someone who had it on. */
+    public void restore(Player p) {
         String stored = p.getPersistentDataContainer().get(key, PersistentDataType.STRING);
         if (stored == null || !p.hasPermission(PERMISSION)) {
             return;
@@ -119,6 +123,7 @@ public final class MonitorService implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
+        displays.setViewer(Channel.MONITOR, event.getPlayer().getUniqueId(), Set.of());
         displays.forget(event.getPlayer().getUniqueId());
     }
 

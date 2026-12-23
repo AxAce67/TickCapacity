@@ -15,16 +15,28 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class TickMonitor implements Listener {
 
     private static final int HISTORY = 1200;
+    /** A longer gap between two ticks means the server was paused (or the machine asleep), not slow. */
+    private static final double PAUSE_MS = 3000;
 
     private final DoubleRingBuffer history = new DoubleRingBuffer(HISTORY);
     private final DoubleRingBuffer tickEndNanos = new DoubleRingBuffer(HISTORY);
     private final List<Window> windows = new CopyOnWriteArrayList<>();
+    private long totalTicks;
+    private long lastEndNanos;
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onTickEnd(ServerTickEndEvent event) {
-        double ms = event.getTickDuration();
+        tick(event.getTickDuration(), System.nanoTime());
+    }
+
+    void tick(double ms, long endNanos) {
+        if (totalTicks > 0 && (endNanos - lastEndNanos) / 1e6 - ms > PAUSE_MS) {
+            tickEndNanos.clear(); // the pause must not count as slow ticks
+        }
+        totalTicks++;
+        lastEndNanos = endNanos;
         history.add(ms);
-        tickEndNanos.add(System.nanoTime());
+        tickEndNanos.add(endNanos);
         for (Window w : windows) {
             w.durations.add(ms);
         }
@@ -34,13 +46,29 @@ public final class TickMonitor implements Listener {
         return TickSummary.of(history.latest(Math.max(1, seconds) * 20));
     }
 
-    /** Measured from tick timestamps, so delayed ticks count. */
+    /** Ticks seen since the plugin was enabled. */
+    public long totalTicks() {
+        return totalTicks;
+    }
+
+    /** Like {@link #recent}, without the ticks up to {@code totalTicks}, which may still lie ahead. */
+    public TickSummary recentSince(int seconds, long totalTicks) {
+        return TickSummary.of(history.latest((int) Math.clamp(this.totalTicks - totalTicks, 0, seconds * 20L)));
+    }
+
+    /** Measured from tick timestamps, so delayed ticks count. NaN right after a pause. */
     public double tps(int seconds) {
+        return tps(seconds, System.nanoTime());
+    }
+
+    double tps(int seconds, long nowNanos) {
         double[] t = tickEndNanos.latest(Math.max(2, seconds * 20 + 1));
         if (t.length < 2) {
             return Double.NaN;
         }
-        double elapsedSec = (System.nanoTime() - t[0]) / 1e9;
+        // While the server is paused, what counts is the time up to the last tick.
+        long until = (nowNanos - lastEndNanos) / 1e6 > PAUSE_MS ? lastEndNanos : nowNanos;
+        double elapsedSec = (until - t[0]) / 1e9;
         if (elapsedSec <= 0) {
             return Double.NaN;
         }

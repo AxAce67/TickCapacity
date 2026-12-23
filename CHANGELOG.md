@@ -3,6 +3,23 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- `/tc capacity` and the reports are ready much sooner on servers with many days of data; the results are the same
+- When `config.yml` has a mistake, `/tc admin reload` says so and keeps the settings as they were
+- Fixed: after an empty server had paused, TPS looked far too low for about a minute
+- Fixed: when the server crashed or was killed during a benchmark, `pause-when-empty-seconds` in `server.properties` stayed at 0. It is now put back at the next start
+- Fixed: a benchmark could end at once, without a single stage, because creating its world counted as an overloaded server
+- Fixed: after a step that was too heavy, the benchmark also gave up the smaller step before measuring it
+- Fixed: settings that were reloaded during a benchmark were not used by the next one
+- Fixed: a benchmark with several runs did not notice players who joined between two runs
+- Fixed: normal play was measured, and alerts could be sent, while the benchmark world was still being given back
+- Fixed: memory in use was reported too low with the G1 garbage collector until its first full pass
+- Fixed: on a server that is never restarted, samples older than `retention-days` were not deleted
+- Fixed: someone who lost the permission still saw the monitor after joining again, and nobody got it back after `/reload`
+- Fixed: a sample cut off by a crash made the next one unreadable, and an incomplete benchmark result broke `/tc bench list`
+- Fixed: the note that memory was the limit got lost once benchmarks were calibrated
+
 ## 0.1.3 - 2026-12-23
 
 - With `language: auto`, every player reads messages in the language of their own game; until now everyone got the server's

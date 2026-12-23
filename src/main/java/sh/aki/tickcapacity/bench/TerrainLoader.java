@@ -22,6 +22,7 @@ final class TerrainLoader {
     private int done;
     private int inFlight;
     private int lastReported;
+    private boolean pumping;
 
     TerrainLoader(LoadContext ctx) {
         this.ctx = ctx;
@@ -48,6 +49,10 @@ final class TerrainLoader {
     }
 
     private void pump(int generation) {
+        if (pumping) {
+            return; // a chunk that was loaded already calls back at once; the loop below goes on with the next
+        }
+        pumping = true;
         while (ctx.isCurrent(generation) && inFlight < MAX_IN_FLIGHT && !queue.isEmpty()) {
             int[] c = queue.poll();
             inFlight++;
@@ -68,6 +73,7 @@ final class TerrainLoader {
                 pump(generation);
             });
         }
+        pumping = false;
     }
 
     boolean isDone() {

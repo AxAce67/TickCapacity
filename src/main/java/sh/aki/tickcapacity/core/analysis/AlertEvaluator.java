@@ -83,6 +83,12 @@ public final class AlertEvaluator {
         return out;
     }
 
+    /** Call when nothing is observed for a while, so time without observations does not count as sustained load. */
+    public void interrupt() {
+        highSince = -1;
+        lowSince = -1;
+    }
+
     private boolean cooledDown(Type type, long nowMs) {
         Long last = lastSent.get(type);
         return last == null || nowMs - last >= cooldownMs;

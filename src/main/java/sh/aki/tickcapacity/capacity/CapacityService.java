@@ -57,7 +57,8 @@ public final class CapacityService {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     /** Notes about how a benchmark was run; they must survive re-estimation. */
     private static final java.util.Set<String> RUN_NOTES =
-            java.util.Set.of("entity-activation-range", "spawns-blocked", "moving-players");
+            java.util.Set.of("entity-activation-range", "spawns-blocked", "moving-players",
+                    "memory-limited");
 
     private final SampleRepository samples;
     private final ResultRepository results;

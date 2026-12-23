@@ -6,7 +6,6 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
-import sh.aki.tickcapacity.compat.ServerCompat;
 import sh.aki.tickcapacity.config.Settings;
 import sh.aki.tickcapacity.core.estimate.BenchmarkCapacityEstimator;
 import sh.aki.tickcapacity.core.estimate.Calibration;
@@ -58,6 +57,9 @@ public final class BenchmarkRunner {
     private static final int RUN_OFFSET_CHUNKS = 2000;
     private static final int MAX_BACKOFFS = 2;
     private static final int MIN_TICKS_FOR_EARLY_STAGE = 100;
+    /** After load was taken away or a run began, this much is watched before calling the server overloaded. */
+    private static final int MIN_TICKS_TO_JUDGE = 60;
+    private static final long MIN_NANOS_TO_JUDGE = 10_000_000_000L;
 
     // Memory: plan up to MEMORY_BUDGET of the heap; treat sustained high usage as the limit;
     // stop at once if the heap is practically full.
@@ -82,6 +84,8 @@ public final class BenchmarkRunner {
     private final Runnable onFinished;
     private final BenchmarkWorld benchWorld;
     private final BenchmarkUi ui;
+    private final PauseGuard pause;
+    private Settings latest;
     private Settings.Benchmark config;
     private Thresholds thresholds;
 
@@ -96,7 +100,6 @@ public final class BenchmarkRunner {
     private int realPlayers;
     private boolean earActive;
     private boolean moving;
-    private int originalPauseSeconds;
     private int repetitions;
     private int currentRun;
     private boolean limitReached;
@@ -115,6 +118,8 @@ public final class BenchmarkRunner {
     private int backoffs;
     private String endAfterStage;
     private double lastMeanMs;
+    private long judgeFromTick;
+    private long judgeFromNanos;
 
     // per stage
     private boolean spawned;
@@ -144,20 +149,33 @@ public final class BenchmarkRunner {
         this.onFinished = onFinished;
         this.benchWorld = new BenchmarkWorld(plugin, io, jvm::heapUsedRatio);
         this.ui = new BenchmarkUi(server, displays, messages);
+        this.pause = new PauseGuard(server, plugin.getDataFolder().toPath().resolve("pause-when-empty.txt"),
+                plugin.getLogger());
+        pause.recover();
         reconfigure(settings, messages);
     }
 
     /** New settings apply to the next benchmark; a running one keeps its own. */
     public void reconfigure(Settings settings, Messages messages) {
+        this.latest = settings;
         if (!isRunning()) {
-            this.config = settings.benchmark();
-            this.thresholds = settings.thresholds();
+            applySettings();
         }
         ui.setMessages(messages);
     }
 
+    private void applySettings() {
+        config = latest.benchmark();
+        thresholds = latest.thresholds();
+    }
+
     public boolean isRunning() {
         return phase != Phase.IDLE;
+    }
+
+    /** Also while the benchmark world is being given back, which is work the server does not normally have. */
+    public boolean isBusy() {
+        return isRunning() || benchWorld.isReleasing();
     }
 
     public Phase phase() {
@@ -189,6 +207,7 @@ public final class BenchmarkRunner {
         if (isRunning()) {
             return "bench.already-running";
         }
+        applySettings(); // they may have been reloaded during the last benchmark
         if (benchWorld.isReleasing()) {
             return "bench.cleaning-up";
         }
@@ -242,8 +261,7 @@ public final class BenchmarkRunner {
         }
 
         // Servers that pause when nobody is online would stop ticking mid-benchmark.
-        originalPauseSeconds = ServerCompat.pauseWhenEmptySeconds(server).orElse(Integer.MIN_VALUE);
-        ServerCompat.setPauseWhenEmptySeconds(server, 0);
+        pause.disablePausing();
         task = server.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         startRun();
         return null;
@@ -279,6 +297,7 @@ public final class BenchmarkRunner {
         backoffs = 0;
         endAfterStage = null;
         lastMeanMs = Double.NaN;
+        judgeFromNow();
         if (repetitions > 1) {
             ui.log("bench.run-start", currentRun + 1, repetitions);
         }
@@ -299,6 +318,7 @@ public final class BenchmarkRunner {
 
     private void tick() {
         if (betweenRuns) {
+            stopForPlayers();
             return;
         }
         if (!checkLimits()) {
@@ -431,8 +451,7 @@ public final class BenchmarkRunner {
             finish(BenchmarkResult.Status.ABORTED, "bench.reason.world-unloaded", false);
             return false;
         }
-        if (config.requireEmptyServer() && !force && othersOnline(initiator) > 0) {
-            finish(BenchmarkResult.Status.ABORTED, "bench.reason.player-joined", false);
+        if (stopForPlayers()) {
             return false;
         }
         double used = jvm.heapUsedRatio();
@@ -455,11 +474,32 @@ public final class BenchmarkRunner {
         }
         // Loading new chunks causes short spikes, so outside measurement only an extreme value counts.
         boolean measuring = phase == Phase.MEASURING;
-        TickSummary recent = monitor.recent(measuring ? 5 : 10);
+        TickSummary recent = monitor.recentSince(measuring ? 5 : 10, judgeFromTick);
+        if (recent.ticks() < MIN_TICKS_TO_JUDGE && System.nanoTime() - judgeFromNanos < MIN_NANOS_TO_JUDGE) {
+            return true;
+        }
         double overloadAt = measuring ? config.abortMspt() : config.abortMspt() * 2;
         if (!recent.isEmpty() && recent.meanMs() > overloadAt) {
             return hitLimit("bench.reason.overload-limit", true);
         }
+        return true;
+    }
+
+    /**
+     * Ticks before this moment say nothing about the load there is now. Nor does the tick in progress, which
+     * may have created the world.
+     */
+    private void judgeFromNow() {
+        judgeFromTick = monitor.totalTicks() + 1;
+        judgeFromNanos = System.nanoTime();
+    }
+
+    /** @return true if someone joined and the benchmark was stopped for them */
+    private boolean stopForPlayers() {
+        if (!config.requireEmptyServer() || force || othersOnline(initiator) == 0) {
+            return false;
+        }
+        finish(BenchmarkResult.Status.ABORTED, "bench.reason.player-joined", false);
         return true;
     }
 
@@ -480,6 +520,7 @@ public final class BenchmarkRunner {
         int smaller = lastGoodPlayers + (attempted - lastGoodPlayers) / 2;
         if (retry && backoffs < MAX_BACKOFFS && smaller > lastGoodPlayers) {
             backoffs++;
+            judgeFromNow();
             ui.log("bench.backoff", realPlayers + attempted, realPlayers + smaller);
             prepareStage(smaller);
         } else {
@@ -550,9 +591,7 @@ public final class BenchmarkRunner {
         int playersAtEnd = players.size();
         removeAllLoad();
         phase = Phase.IDLE;
-        if (originalPauseSeconds != Integer.MIN_VALUE) {
-            ServerCompat.setPauseWhenEmptySeconds(server, originalPauseSeconds);
-        }
+        pause.restore();
         benchWorld.release(ctx.world, !config.keepWorld() || moving, synchronous);
 
         Map<String, Integer> entities = new LinkedHashMap<>();

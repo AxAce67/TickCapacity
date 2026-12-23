@@ -28,6 +28,14 @@ class AlertAndHourlyTest {
     }
 
     @Test
+    void timeWithoutObservationsIsNotSustainedLoad() {
+        AlertEvaluator a = new AlertEvaluator(45, 30_000, 600_000);
+        a.update(0, 80, 5, Double.NaN, Double.NaN);
+        a.interrupt();
+        assertTrue(a.update(300_000, 80, 5, Double.NaN, Double.NaN).isEmpty());
+    }
+
+    @Test
     void briefSpikeDoesNotAlert() {
         AlertEvaluator a = new AlertEvaluator(45, 30_000, 600_000);
         a.update(0, 80, 5, Double.NaN, Double.NaN);
