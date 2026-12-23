@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.4 - 2026-12-24
 
 - `/tc capacity` and the reports are ready much sooner on servers with many days of data; the results are the same
 - When `config.yml` has a mistake, `/tc admin reload` says so and keeps the settings as they were
