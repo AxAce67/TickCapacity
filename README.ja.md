@@ -25,6 +25,8 @@
 ➤ あと約2日で精度アップ [開く]
 ```
 
+<img src=".github/images/ja/dashboard.jpg" width="100%" alt="/tc の画面">
+
 ## できること
 
 - 普段どおりに遊んでいる間の記録から、入れる人数を見積もります。見積もりがどれくらい確かかも表示します
@@ -131,7 +133,7 @@ plugins/TickCapacity/
 
 - Paper 1.20.6〜26.3、または Purpur などの派生版。Spigot と Folia では動きません
 - Java 21 以降
-- メッセージは日本語と英語。サーバーの言語に合わせます。`config.yml` の `language` で決めることもできます
+- メッセージは日本語と英語。それぞれの人のゲームの言語に合わせます。`config.yml` の `language` で決めることもできます
 - サーバーのバージョンや人数などの統計を、匿名で [bStats](https://bstats.org) に送ります。止めるには `plugins/bStats/config.yml` で `enabled: false` にします
 
 ## 対応バージョン

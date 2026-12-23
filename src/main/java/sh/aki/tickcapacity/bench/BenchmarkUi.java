@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * Who hears about a benchmark and how: the operator who started it and online admins get short chat
@@ -52,19 +53,20 @@ final class BenchmarkUi {
     }
 
     /** Progress shown while preparing: chunk loading percentage and the player count being prepared. */
-    void showPreparing(Set<DisplayService.Mode> modes, int percent, int players, float progress, String run) {
-        show(modes, messages.get("bench.bar.preparing", percent, players, run), progress, BossBar.Color.BLUE);
+    void showPreparing(Set<DisplayService.Mode> modes, int percent, int players, float progress, int run,
+                       int runs) {
+        show(modes, m -> m.get("bench.bar.preparing", percent, players, runLabel(m, run, runs)), progress, BossBar.Color.BLUE);
     }
 
-    void showRunning(Set<DisplayService.Mode> modes, String phase, int players, double mspt, Thresholds th,
-                     float progress, String run) {
+    void showRunning(Set<DisplayService.Mode> modes, BenchmarkRunner.Phase phase, int players, double mspt, Thresholds th,
+                     float progress, int run, int runs) {
         BossBar.Color color = mspt < th.comfortableMspt() ? BossBar.Color.GREEN
                 : mspt < th.limitMspt() ? BossBar.Color.YELLOW : BossBar.Color.RED;
-        show(modes, messages.get("bench.bar.running", phase, players, fmt(mspt),
-                String.format(Locale.ROOT, "%.0f", mspt / th.limitMspt() * 100), run), progress, color);
+        show(modes, m -> m.get("bench.bar.running", m.plain("bench.phase." + phase.name()), players, fmt(mspt),
+                String.format(Locale.ROOT, "%.0f", mspt / th.limitMspt() * 100), runLabel(m, run, runs)), progress, color);
     }
 
-    private void show(Set<DisplayService.Mode> modes, Component text, float progress, BossBar.Color color) {
+    private void show(Set<DisplayService.Mode> modes, Function<Messages, Component> text, float progress, BossBar.Color color) {
         if (modes.isEmpty()) {
             return;
         }
@@ -75,7 +77,8 @@ final class BenchmarkUi {
             }
         }
         displays.setViewers(DisplayService.Channel.BENCHMARK, viewers);
-        displays.setContent(DisplayService.Channel.BENCHMARK, new DisplayService.Content(text, progress, color));
+        displays.setContent(DisplayService.Channel.BENCHMARK, new DisplayService.Content(
+                p -> text.apply(messages.forReader(p)), progress, color));
         displays.render();
     }
 
@@ -83,30 +86,29 @@ final class BenchmarkUi {
         displays.clear(DisplayService.Channel.BENCHMARK);
     }
 
-    String runLabel(int run, int runs) {
-        return runs > 1 ? messages.plain("bench.bar.run", run, runs) : "";
-    }
-
-    String phaseLabel(BenchmarkRunner.Phase phase) {
-        return messages.plain("bench.phase." + phase.name());
+    private static String runLabel(Messages m, int run, int runs) {
+        return runs > 1 ? m.plain("bench.bar.run", run, runs) : "";
     }
 
     /** Short summary for chat; every number goes to the console. */
     void announce(CapacityEstimate e, String reasonKey) {
         EstimateFormatter.lines(messages, e).forEach(server.getConsoleSender()::sendMessage);
+        for (Player p : server.getOnlinePlayers()) {
+            if (isAudience(p)) {
+                summary(messages.forReader(p), e, reasonKey).forEach(p::sendMessage);
+            }
+        }
+    }
+
+    private static List<Component> summary(Messages messages, CapacityEstimate e, String reasonKey) {
         Component summary = e.confidence() == Confidence.INSUFFICIENT
                 ? messages.get("bench.result.insufficient")
                 : messages.get("bench.result.summary", EstimateFormatter.players(e.recommended().point()),
                 EstimateFormatter.players(e.limit().point()), messages.plain("confidence." + e.confidence().name()),
                 EstimateFormatter.range(e.recommended()), EstimateFormatter.range(e.limit()));
-        List<Component> lines = List.of(messages.get("bench.result.title"),
+        return List.of(messages.get("bench.result.title"),
                 messages.get("bench.result.reason", messages.plain(reasonKey)), summary,
                 messages.get("bench.result.buttons"));
-        for (Player p : server.getOnlinePlayers()) {
-            if (isAudience(p)) {
-                lines.forEach(p::sendMessage);
-            }
-        }
     }
 
     static String fmt(double v) {

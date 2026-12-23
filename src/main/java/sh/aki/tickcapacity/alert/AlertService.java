@@ -88,11 +88,10 @@ public final class AlertService {
     }
 
     private void send(String key, String value, String threshold) {
-        var component = messages.get(key, value, threshold);
-        server.getConsoleSender().sendMessage(component);
+        server.getConsoleSender().sendMessage(messages.get(key, value, threshold));
         for (Player p : server.getOnlinePlayers()) {
             if (p.hasPermission(PERMISSION)) {
-                p.sendMessage(component);
+                p.sendMessage(messages.forReader(p).get(key, value, threshold));
             }
         }
         if (!config.discordWebhook().isEmpty()) {

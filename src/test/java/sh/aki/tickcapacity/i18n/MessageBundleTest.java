@@ -8,6 +8,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -79,5 +80,13 @@ class MessageBundleTest {
             }
         }
         assertEquals(Set.of(), missing);
+    }
+
+    @Test
+    void autoFollowsTheReaderAndASetLanguageDoesNot() {
+        Messages auto = new Messages("auto");
+        assertEquals("待機中", auto.forLocale(Locale.JAPAN).raw("bench.phase.IDLE"));
+        assertEquals("idle", auto.forLocale(Locale.FRANCE).raw("bench.phase.IDLE"));
+        assertEquals("待機中", new Messages("ja").forLocale(Locale.US).raw("bench.phase.IDLE"));
     }
 }

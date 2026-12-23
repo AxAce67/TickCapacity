@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+- With `language: auto`, every player reads messages in the language of their own game; until now everyone got the server's
+- Fixed: a server with little memory could run out of it and crash while cleaning up after a benchmark. The chunks are now given back a few at a time
 - Fixed: 0.1.2 showed up as 0.1.0 in `/plugins`
 
 ## 0.1.2 - 2026-12-23

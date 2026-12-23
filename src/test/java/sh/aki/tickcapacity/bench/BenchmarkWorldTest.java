@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BenchmarkWorldTest {
 
@@ -23,5 +24,12 @@ class BenchmarkWorldTest {
         assertEquals(List.of(inside), BenchmarkWorld.folders(container, "My Bench"));
         Path own = Files.createDirectories(container.resolve("My Bench"));
         assertEquals(List.of(own, inside), BenchmarkWorld.folders(container, "My Bench"));
+    }
+
+    @Test
+    void letsGoOfChunksSlowlyWhenMemoryIsShort() {
+        assertTrue(BenchmarkWorld.chunksToLetGo(0.3) > BenchmarkWorld.chunksToLetGo(0.7));
+        assertTrue(BenchmarkWorld.chunksToLetGo(0.7) > 0);
+        assertEquals(0, BenchmarkWorld.chunksToLetGo(0.9));
     }
 }

@@ -1,6 +1,7 @@
 package sh.aki.tickcapacity.display;
 
 import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -24,6 +25,7 @@ import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -80,14 +82,15 @@ public final class MonitorService implements Listener {
                 : mspt < th.limitMspt() ? BossBar.Color.YELLOW : BossBar.Color.RED;
         int online = server.getOnlinePlayers().size();
 
-        var text = capacityText(m, online)
-                .map(cap -> m.get("monitor.line.capacity", color, fmt(tps), fmt(mspt), online, cap))
-                .orElseGet(() -> m.get("monitor.line", color, fmt(tps), fmt(mspt), online));
+        Optional<String> cap = capacityText();
+        Function<Player, Component> text = p -> cap.isPresent()
+                ? m.forReader(p).get("monitor.line.capacity", color, fmt(tps), fmt(mspt), online, cap.get())
+                : m.forReader(p).get("monitor.line", color, fmt(tps), fmt(mspt), online);
         displays.setContent(Channel.MONITOR,
                 new DisplayService.Content(text, (float) Math.min(1, mspt / th.limitMspt()), barColor));
     }
 
-    private Optional<String> capacityText(Messages m, int online) {
+    private Optional<String> capacityText() {
         CapacityService.Snapshot s = capacity.snapshot();
         if (s == null) {
             return Optional.empty();

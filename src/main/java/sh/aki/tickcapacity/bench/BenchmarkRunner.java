@@ -35,6 +35,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 
@@ -100,6 +101,7 @@ public final class BenchmarkRunner {
     private int currentRun;
     private boolean limitReached;
     private boolean memoryLimited;
+    private boolean betweenRuns;
     private int highMemorySeconds;
     private int criticalMemorySeconds;
     private final List<StageResult> stages = new ArrayList<>();
@@ -140,7 +142,7 @@ public final class BenchmarkRunner {
         this.hardware = hardware;
         this.calibration = calibration;
         this.onFinished = onFinished;
-        this.benchWorld = new BenchmarkWorld(plugin, io);
+        this.benchWorld = new BenchmarkWorld(plugin, io, jvm::heapUsedRatio);
         this.ui = new BenchmarkUi(server, displays, messages);
         reconfigure(settings, messages);
     }
@@ -229,6 +231,7 @@ public final class BenchmarkRunner {
         this.currentRun = 0;
         this.limitReached = false;
         this.memoryLimited = false;
+        this.betweenRuns = false;
         this.highMemorySeconds = 0;
         this.criticalMemorySeconds = 0;
         this.moving = config.movementBlocksPerSecond() > 0;
@@ -295,6 +298,9 @@ public final class BenchmarkRunner {
     }
 
     private void tick() {
+        if (betweenRuns) {
+            return;
+        }
         if (!checkLimits()) {
             return;
         }
@@ -470,7 +476,7 @@ public final class BenchmarkRunner {
             return false;
         }
         int attempted = players.size() + pending.size();
-        rollBack();
+        rollBack(retry);
         int smaller = lastGoodPlayers + (attempted - lastGoodPlayers) / 2;
         if (retry && backoffs < MAX_BACKOFFS && smaller > lastGoodPlayers) {
             backoffs++;
@@ -482,18 +488,22 @@ public final class BenchmarkRunner {
         return false;
     }
 
-    /** Removes the load added since the last completed stage. */
-    private void rollBack() {
+    /**
+     * Removes the load added since the last completed stage. If the run ends here the chunks stay for now:
+     * they are given back slowly when it does.
+     */
+    private void rollBack(boolean releaseChunks) {
         if (window != null) {
             window.close();
             window = null;
         }
         ctx.cancelPending();
         terrain.clear();
-        pending.forEach(VirtualPlayer::deactivate);
+        Consumer<VirtualPlayer> remove = releaseChunks ? VirtualPlayer::deactivate : VirtualPlayer::removeMobs;
+        pending.forEach(remove);
         pending.clear();
         while (players.size() > lastGoodPlayers) {
-            players.removeLast().deactivate();
+            remove.accept(players.removeLast());
         }
     }
 
@@ -504,7 +514,11 @@ public final class BenchmarkRunner {
             ui.log("bench.run-done", currentRun + 1, repetitions);
             removeAllLoad();
             currentRun++;
-            startRun();
+            betweenRuns = true;
+            benchWorld.letGo(ctx.world, () -> {
+                betweenRuns = false;
+                startRun();
+            });
         } else {
             finish(limitReached ? BenchmarkResult.Status.LIMIT_REACHED : BenchmarkResult.Status.COMPLETED,
                     reasonKey, false);
@@ -516,7 +530,6 @@ public final class BenchmarkRunner {
         pending.clear();
         players.forEach(VirtualPlayer::removeMobs);
         players.clear();
-        ctx.world.removePluginChunkTickets(plugin);
     }
 
     private double retainedHeapMb() {
@@ -615,14 +628,13 @@ public final class BenchmarkRunner {
         double byPlayers = (double) players.size() / config.maxVirtualPlayers();
         double byLoad = Double.isNaN(lastMeanMs) ? 0 : lastMeanMs / thresholds.limitMspt();
         float progress = (float) ((currentRun + Math.min(1, Math.max(byPlayers, byLoad))) / repetitions);
-        String run = ui.runLabel(currentRun + 1, repetitions);
         if (phase == Phase.PREPARING) {
             ui.showPreparing(config.progressDisplay(), terrain.percent(),
-                    realPlayers + players.size() + pending.size(), progress, run);
+                    realPlayers + players.size() + pending.size(), progress, currentRun + 1, repetitions);
         } else {
             TickSummary recent = monitor.recent(5);
-            ui.showRunning(config.progressDisplay(), ui.phaseLabel(phase), realPlayers + players.size(),
-                    recent.isEmpty() ? 0 : recent.meanMs(), thresholds, progress, run);
+            ui.showRunning(config.progressDisplay(), phase, realPlayers + players.size(),
+                    recent.isEmpty() ? 0 : recent.meanMs(), thresholds, progress, currentRun + 1, repetitions);
         }
     }
 }

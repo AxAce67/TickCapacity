@@ -25,6 +25,8 @@ Players 12 / rec. 28 / limit 49 (medium)
 ➤ ~2 more day(s) to high confidence [open]
 ```
 
+<img src=".github/images/en/dashboard.jpg" width="100%" alt="The /tc screen">
+
 ## Features
 
 - Works out the number from normal play. Each number also says how sure it is
@@ -130,7 +132,7 @@ plugins/TickCapacity/
 
 - Paper 1.20.6 to 26.3, or a fork such as Purpur. It does not run on Spigot or Folia
 - Java 21 or newer
-- Messages are in English and Japanese, in the server's language. You can also set `language` in `config.yml`
+- Messages are in English and Japanese, in the language of each player's game. You can also set `language` in `config.yml`
 - Sends anonymous usage statistics (server version, number of players and the like) to [bStats](https://bstats.org). To turn it off, set `enabled: false` in `plugins/bStats/config.yml`
 
 ## Compatibility

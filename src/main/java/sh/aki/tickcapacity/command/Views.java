@@ -42,13 +42,16 @@ final class Views {
     private static final int COMPACT_NOTES = 2;
 
     private final TickCapacityPlugin plugin;
+    private final Messages messages;
 
-    Views(TickCapacityPlugin plugin) {
+    /** Screens for one reader, in their language. */
+    Views(TickCapacityPlugin plugin, CommandSender reader) {
         this.plugin = plugin;
+        this.messages = plugin.messages().forReader(reader);
     }
 
     private Messages m() {
-        return plugin.messages();
+        return messages;
     }
 
     private Thresholds th() {

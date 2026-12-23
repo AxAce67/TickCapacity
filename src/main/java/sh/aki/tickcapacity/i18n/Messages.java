@@ -3,10 +3,14 @@ package sh.aki.tickcapacity.i18n;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** MiniMessage templates from lang/messages_*.properties. Arguments are escaped, so values cannot inject tags. */
 public final class Messages {
@@ -15,20 +19,35 @@ public final class Messages {
     private final ResourceBundle bundle;
     private final ResourceBundle fallback;
     private final Locale locale;
+    /** With "auto", players read their own game's language; null when one language is set for everyone. */
+    private final Map<String, Messages> byLanguage;
 
     public Messages(String language) {
-        this.locale = resolve(language);
+        this(isAuto(language) ? Locale.getDefault() : Locale.forLanguageTag(language.replace('_', '-')),
+                isAuto(language) ? new ConcurrentHashMap<>() : null);
+    }
+
+    private Messages(Locale locale, Map<String, Messages> byLanguage) {
+        this.locale = locale;
+        this.byLanguage = byLanguage;
         this.bundle = ResourceBundle.getBundle("lang.messages", locale, Messages.class.getClassLoader(),
                 ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES));
         this.fallback = ResourceBundle.getBundle("lang.messages", Locale.ROOT, Messages.class.getClassLoader(),
                 ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES));
     }
 
-    private static Locale resolve(String language) {
-        if (language == null || language.isBlank() || language.equalsIgnoreCase("auto")) {
-            return Locale.getDefault();
-        }
-        return Locale.forLanguageTag(language.replace('_', '-'));
+    private static boolean isAuto(String language) {
+        return language == null || language.isBlank() || language.equalsIgnoreCase("auto");
+    }
+
+    /** The messages for this reader: in the language of a player's game, else in the server's. */
+    public Messages forReader(CommandSender reader) {
+        return reader instanceof Player p ? forLocale(p.locale()) : this;
+    }
+
+    Messages forLocale(Locale reader) {
+        return byLanguage == null ? this : byLanguage.computeIfAbsent(reader.getLanguage(),
+                l -> new Messages(Locale.forLanguageTag(l), null));
     }
 
     public Locale locale() {

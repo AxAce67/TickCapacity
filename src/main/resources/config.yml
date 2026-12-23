@@ -3,7 +3,7 @@
 # Docs: see README.md. After editing, run /tickcapacity reload
 # ---------------------------------------------------------------------------
 
-# Message language: auto (use the server's JVM locale), en, ja
+# Message language: auto (each player's game language; the server's for the console), en, ja
 language: auto
 
 # Passive sampling during normal gameplay. This is the most accurate data source

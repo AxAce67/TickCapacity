@@ -9,16 +9,16 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
- * Shows status lines in the boss bar, action bar and tab list footer. Each channel has its own boss bar,
+ * Shows status lines in the boss bar, action bar and tab list footer. Each channel has its own boss bar per viewer,
  * the action bar shows the first channel in declaration order, and the tab footer lists all channels below
  * the footer that was there before.
  */
@@ -38,22 +38,21 @@ public final class DisplayService {
 
     public enum Channel { BENCHMARK, MONITOR }
 
-    public record Content(Component text, float progress, BossBar.Color color) {
+    /** {@code text} is asked for each viewer, so everyone reads it in their own language. */
+    public record Content(Function<Player, Component> text, float progress, BossBar.Color color) {
     }
 
     private final Server server;
-    private final Map<Channel, BossBar> bars = new EnumMap<>(Channel.class);
+    private final Map<Channel, Map<UUID, BossBar>> bars = new EnumMap<>(Channel.class);
     private final Map<Channel, Content> contents = new EnumMap<>(Channel.class);
     private final Map<Channel, Map<UUID, Set<Mode>>> viewers = new EnumMap<>(Channel.class);
-    private final Map<Channel, Set<UUID>> barShownTo = new EnumMap<>(Channel.class);
     private final Map<UUID, Component> originalFooter = new HashMap<>();
 
     public DisplayService(Server server) {
         this.server = server;
         for (Channel c : Channel.values()) {
-            bars.put(c, BossBar.bossBar(Component.empty(), 0f, BossBar.Color.BLUE, BossBar.Overlay.PROGRESS));
+            bars.put(c, new HashMap<>());
             viewers.put(c, new HashMap<>());
-            barShownTo.put(c, new HashSet<>());
         }
     }
 
@@ -88,15 +87,6 @@ public final class DisplayService {
     }
 
     public void render() {
-        for (Channel c : Channel.values()) {
-            Content content = contents.get(c);
-            if (content != null) {
-                BossBar bar = bars.get(c);
-                bar.name(content.text());
-                bar.progress(Math.clamp(content.progress(), 0f, 1f));
-                bar.color(content.color());
-            }
-        }
         for (Player p : server.getOnlinePlayers()) {
             renderFor(p);
         }
@@ -109,18 +99,25 @@ public final class DisplayService {
         for (Channel c : Channel.values()) {
             Content content = contents.get(c);
             Set<Mode> modes = content == null ? Set.of() : viewers.get(c).getOrDefault(id, Set.of());
-            BossBar bar = bars.get(c);
+            Component text = modes.isEmpty() ? null : content.text().apply(p);
             if (modes.contains(Mode.BOSSBAR)) {
-                p.showBossBar(bar); // idempotent; also re-shows after a rejoin
-                barShownTo.get(c).add(id);
-            } else if (barShownTo.get(c).remove(id)) {
-                p.hideBossBar(bar);
+                BossBar bar = bars.get(c).computeIfAbsent(id, u -> BossBar.bossBar(text, 0f, content.color(),
+                        BossBar.Overlay.PROGRESS));
+                bar.name(text);
+                bar.progress(Math.clamp(content.progress(), 0f, 1f));
+                bar.color(content.color());
+                p.showBossBar(bar); // idempotent
+            } else {
+                BossBar bar = bars.get(c).remove(id);
+                if (bar != null) {
+                    p.hideBossBar(bar);
+                }
             }
-            if (content != null && modes.contains(Mode.ACTIONBAR) && actionBar == null) {
-                actionBar = content.text();
+            if (modes.contains(Mode.ACTIONBAR) && actionBar == null) {
+                actionBar = text;
             }
-            if (content != null && modes.contains(Mode.TAB)) {
-                tabLines.add(content.text());
+            if (modes.contains(Mode.TAB)) {
+                tabLines.add(text);
             }
         }
         if (actionBar != null) {
@@ -146,7 +143,7 @@ public final class DisplayService {
     public void forget(UUID player) {
         originalFooter.remove(player);
         for (Channel c : Channel.values()) {
-            barShownTo.get(c).remove(player);
+            bars.get(c).remove(player);
         }
     }
 

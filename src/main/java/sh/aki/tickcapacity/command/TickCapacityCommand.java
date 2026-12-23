@@ -43,11 +43,13 @@ public final class TickCapacityCommand implements BasicCommand {
     private static final Set<String> ADMIN_SUBCOMMANDS = Set.of("report", "admin");
 
     private final TickCapacityPlugin plugin;
-    private final Views views;
 
     public TickCapacityCommand(TickCapacityPlugin plugin) {
         this.plugin = plugin;
-        this.views = new Views(plugin);
+    }
+
+    private Views views(CommandSender reader) {
+        return new Views(plugin, reader);
     }
 
     /**
@@ -61,7 +63,7 @@ public final class TickCapacityCommand implements BasicCommand {
     @Override
     public void execute(CommandSourceStack source, String[] args) {
         CommandSender sender = source.getSender();
-        Messages m = plugin.messages();
+        Messages m = plugin.messages().forReader(sender);
         if (!sender.hasPermission(PERM_USE)) {
             sender.sendMessage(m.get("error.no-permission"));
             return;
@@ -73,17 +75,17 @@ public final class TickCapacityCommand implements BasicCommand {
             return;
         }
         switch (sub) {
-            case "" -> views.dashboard(sender);
+            case "" -> views(sender).dashboard(sender);
             case "capacity" -> capacity(sender, rest);
-            case "perf" -> views.performance(sender);
+            case "perf" -> views(sender).performance(sender);
             case "monitor" -> monitor(sender, rest);
             case "bench" -> bench(sender, rest);
             case "report" -> report(sender);
             case "admin" -> admin(sender, rest);
-            case "help" -> views.help(sender);
+            case "help" -> views(sender).help(sender);
             default -> {
                 sender.sendMessage(m.get("error.unknown-subcommand", sub));
-                views.help(sender);
+                views(sender).help(sender);
             }
         }
     }
@@ -136,12 +138,12 @@ public final class TickCapacityCommand implements BasicCommand {
 
     private void capacity(CommandSender sender, String[] args) {
         boolean details = args.length > 0 && args[0].toLowerCase(Locale.ROOT).startsWith("detail");
-        sender.sendMessage(plugin.messages().get("ui.computing"));
-        withFreshSnapshot(s -> views.capacity(sender, s, details));
+        sender.sendMessage(plugin.messages().forReader(sender).get("ui.computing"));
+        withFreshSnapshot(s -> views(sender).capacity(sender, s, details));
     }
 
     private void monitor(CommandSender sender, String[] args) {
-        Messages m = plugin.messages();
+        Messages m = plugin.messages().forReader(sender);
         if (!(sender instanceof Player player)) {
             sender.sendMessage(m.get("error.players-only"));
             return;
@@ -172,7 +174,7 @@ public final class TickCapacityCommand implements BasicCommand {
     }
 
     private void bench(CommandSender sender, String[] args) {
-        Messages m = plugin.messages();
+        Messages m = plugin.messages().forReader(sender);
         BenchmarkRunner bench = plugin.benchmark();
         String action = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         boolean admin = sender.hasPermission(PERM_ADMIN);
@@ -193,13 +195,13 @@ public final class TickCapacityCommand implements BasicCommand {
             case "compare" -> benchCompare(sender, Arrays.copyOfRange(args, 1, args.length));
             default -> plugin.io().execute(() -> {
                 BenchmarkResult last = plugin.results().latestUsable().orElse(null);
-                plugin.sync(() -> views.benchOverview(sender, last));
+                plugin.sync(() -> views(sender).benchOverview(sender, last));
             });
         }
     }
 
     private void benchStart(CommandSender sender, String[] args) {
-        Messages m = plugin.messages();
+        Messages m = plugin.messages().forReader(sender);
         boolean force = false;
         int runs = 1;
         for (String a : args) {
@@ -224,7 +226,7 @@ public final class TickCapacityCommand implements BasicCommand {
     }
 
     private void benchList(CommandSender sender) {
-        Messages m = plugin.messages();
+        Messages m = plugin.messages().forReader(sender);
         plugin.io().execute(() -> {
             List<BenchmarkResult> list = plugin.results().listIds().stream().limit(10)
                     .map(plugin.results()::load).flatMap(Optional::stream).toList();
@@ -247,7 +249,7 @@ public final class TickCapacityCommand implements BasicCommand {
     }
 
     private void benchCompare(CommandSender sender, String[] args) {
-        Messages m = plugin.messages();
+        Messages m = plugin.messages().forReader(sender);
         if (args.length < 2) {
             sender.sendMessage(m.get("compare.usage"));
             return;
@@ -272,14 +274,14 @@ public final class TickCapacityCommand implements BasicCommand {
     }
 
     private void report(CommandSender sender) {
-        Messages m = plugin.messages();
+        Messages m = plugin.messages().forReader(sender);
         sender.sendMessage(m.get("report.writing"));
         TickMonitor t = plugin.tickMonitor();
         HardwareInfo hw = plugin.hardware();
         TickSummary last60 = t.recent(60);
         double tps = t.tps(60);
         int online = plugin.getServer().getOnlinePlayers().size();
-        List<Finding> findings = views.findings();
+        List<Finding> findings = views(sender).findings();
         boolean spark = plugin.sparkPresent();
         var settings = plugin.settings();
         Path dir = plugin.dataPath().resolve("reports");
@@ -303,12 +305,12 @@ public final class TickCapacityCommand implements BasicCommand {
     }
 
     private void admin(CommandSender sender, String[] args) {
-        Messages m = plugin.messages();
+        Messages m = plugin.messages().forReader(sender);
         String action = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         switch (action) {
             case "reload" -> {
                 plugin.reload();
-                sender.sendMessage(plugin.messages().get("reloaded"));
+                sender.sendMessage(plugin.messages().forReader(sender).get("reloaded"));
             }
             case "alerts" -> {
                 var a = plugin.settings().alerts();
@@ -323,12 +325,12 @@ public final class TickCapacityCommand implements BasicCommand {
                 plugin.sync(() -> sender.sendMessage(m.get("calibration.cleared")));
             });
             case "profile" -> profile(sender, Arrays.copyOfRange(args, 1, args.length));
-            default -> views.adminHelp(sender);
+            default -> views(sender).adminHelp(sender);
         }
     }
 
     private void profile(CommandSender sender, String[] args) {
-        Messages m = plugin.messages();
+        Messages m = plugin.messages().forReader(sender);
         if (!plugin.sparkPresent()) {
             sender.sendMessage(m.get("profile.no-spark"));
             return;
