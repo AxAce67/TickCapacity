@@ -9,7 +9,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PLUGIN_JAR="$(ls "$ROOT"/build/libs/TickCapacity-*.jar 2>/dev/null | head -1)"
+PLUGIN_JAR="$(ls -t "$ROOT"/build/libs/TickCapacity-*.jar 2>/dev/null | head -1)"
 UA="TickCapacity-smoke-test"
 JAVA="${JAVA:-java}"
 
