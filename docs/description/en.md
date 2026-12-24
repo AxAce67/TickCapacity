@@ -47,6 +47,26 @@ If you cannot wait, run `/tc bench start` while nobody is online. It gives a rou
 
 By default only operators can use these. The other commands, the settings and how the estimate works are in the [README](https://github.com/AxAce67/TickCapacity#readme).
 
+## Troubleshooting
+
+### It says there is not enough data
+
+The calculation needs records with at least 3 different player counts, for example 1, 2 and 3 players. On a server where only one person plays, waiting does not help. For a rough number now, use `/tc bench start`.
+
+### `/tc` does not work
+
+By default only operators can use it. To show it to others, give them the `tickcapacity.use` permission.
+
+### The benchmark does not start, or stops early
+
+It does not start while someone other than you is online, and it stops when someone joins. Run it when nobody is there. `/tc bench start force` keeps going with players online, but they may notice lag.
+
+It also stops when memory is about to run out. In that case, give the server more memory.
+
+### The benchmark and the records of real play differ a lot
+
+Trust the records of real play. Virtual players are lighter than real ones, so the benchmark tends to give a higher number.
+
 ## Requirements
 
 - Paper 1.20.6 to 26.3, or a fork such as Purpur. It does not run on Spigot or Folia
