@@ -1,6 +1,7 @@
 package sh.aki.tickcapacity.alert;
 
 import com.google.gson.Gson;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import sh.aki.tickcapacity.capacity.CapacityService;
@@ -99,7 +100,8 @@ public final class AlertService {
             }
         }
         if (!config.discordWebhook().isEmpty()) {
-            postDiscord(messages.plain(key, value, threshold));
+            postDiscord(PlainTextComponentSerializer.plainText()
+                    .serialize(messages.forPlayers().get(key, value, threshold)));
         }
     }
 

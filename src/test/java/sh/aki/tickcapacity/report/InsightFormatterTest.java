@@ -23,7 +23,7 @@ class InsightFormatterTest {
         }
         Component line = new Messages("en").get("ui.cap.hours",
                 InsightFormatter.sparkline(new HourlyProfile(hours, 60), true), 15, 15);
-        assertEquals("Hours " + "▁".repeat(15) + "▇" + "▁".repeat(8), PlainTextComponentSerializer.plainText().serialize(line));
+        assertEquals("  Hours  " + "▁".repeat(15) + "▇" + "▁".repeat(8), PlainTextComponentSerializer.plainText().serialize(line));
         assertTrue(line.toString().contains("dark_gray"));
     }
 }

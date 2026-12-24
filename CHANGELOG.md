@@ -3,6 +3,11 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- New look for the chat: a mark shows at a glance whether something worked, help has one command per line, and errors say what to do next
+- The alert settings and the list of benchmark results are easier to read; each result has a button to compare it
+
 ## 0.1.4 - 2026-12-24
 
 - `/tc capacity` and the reports are ready much sooner on servers with many days of data; the results are the same

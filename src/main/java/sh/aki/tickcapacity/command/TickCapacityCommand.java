@@ -299,9 +299,10 @@ public final class TickCapacityCommand implements BasicCommand {
                         findings, spark, settings.thresholds());
                 ReportWriter.Written files = ReportWriter.write(dir, data, m);
                 Path root = plugin.getServer().getWorldContainer().toPath().toAbsolutePath();
-                String md = root.relativize(files.markdown().toAbsolutePath()).toString();
-                String html = root.relativize(files.html().toAbsolutePath()).toString();
-                plugin.sync(() -> sender.sendMessage(m.get("report.written", md, html)));
+                String folder = root.relativize(dir.toAbsolutePath()).toString();
+                String md = files.markdown().getFileName().toString();
+                String html = files.html().getFileName().toString();
+                plugin.sync(() -> sender.sendMessage(m.get("report.written", md, html, folder)));
             } catch (IOException | RuntimeException e) {
                 plugin.getLogger().log(Level.SEVERE, "Could not write report", e);
                 plugin.sync(() -> sender.sendMessage(m.get("report.failed")));

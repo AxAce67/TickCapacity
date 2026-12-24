@@ -105,7 +105,7 @@ final class Views {
             sender.sendMessage(m.get("ui.dash.issue.none"));
         } else {
             sender.sendMessage(hover(m.get("ui.dash.issue", shortText("finding." + worst.key(), worst.args().toArray()),
-                    color(worst.severity())), findingHover(worst)));
+                    mark(worst.severity())), findingHover(worst)));
         }
 
         if (snap != null) {
@@ -250,7 +250,7 @@ final class Views {
         }
         for (Finding f : shown) {
             sender.sendMessage(hover(m.get("ui.perf.issue", shortText("finding." + f.key(), f.args().toArray()),
-                    color(f.severity())), findingHover(f)));
+                    mark(f.severity())), findingHover(f)));
         }
         List<Finding> tips = findings.stream()
                 .filter(f -> f.severity() == Finding.Severity.INFO && f.category() != Finding.Category.HEALTHY).toList();
@@ -340,7 +340,7 @@ final class Views {
 
     void help(CommandSender sender) {
         Messages m = m();
-        title(sender, "TickCapacity " + plugin.getPluginMeta().getVersion());
+        sender.sendMessage(m.get("ui.help.title", plugin.getPluginMeta().getVersion()));
         List<String> keys = new ArrayList<>(List.of("ui.help.dashboard", "ui.help.capacity", "ui.help.perf",
                 "ui.help.monitor", "ui.help.bench"));
         if (sender.hasPermission(TickCapacityCommand.PERM_ADMIN)) {
@@ -348,7 +348,7 @@ final class Views {
             keys.add("ui.help.admin");
         }
         for (String key : keys) {
-            sender.sendMessage(hover(m.get(key), m.plain(key + ".hover")));
+            sender.sendMessage(m.get(key, m.plain(key + ".hover")));
         }
     }
 
@@ -357,7 +357,7 @@ final class Views {
         title(sender, m.plain("ui.admin.title"));
         for (String key : List.of("ui.admin.reload", "ui.admin.alerts", "ui.admin.alert-test",
                 "ui.admin.calibration-reset", "ui.admin.profile")) {
-            sender.sendMessage(hover(m.get(key), m.plain(key + ".hover")));
+            sender.sendMessage(m.get(key, m.plain(key + ".hover")));
         }
     }
 
@@ -389,11 +389,12 @@ final class Views {
         return f0(Math.max(0, mspt) / th().limitMspt() * 100);
     }
 
-    static String color(Finding.Severity s) {
+    /** The tag that starts a finding's line. */
+    private static String mark(Finding.Severity s) {
         return switch (s) {
-            case CRITICAL -> "red";
-            case WARNING -> "yellow";
-            case INFO -> "aqua";
+            case CRITICAL -> "no";
+            case WARNING -> "warn";
+            case INFO -> "info";
         };
     }
 

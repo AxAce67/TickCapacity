@@ -1,5 +1,7 @@
 package sh.aki.tickcapacity.i18n;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -8,6 +10,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -80,6 +83,36 @@ class MessageBundleTest {
             }
         }
         assertEquals(Set.of(), missing);
+    }
+
+    /** The console shows a command it cannot click, and no marks that its font may lack. */
+    @Test
+    void playersGetMarksAndButtonsAndTheConsoleGetsCommands() {
+        Messages console = new Messages("en");
+        Component c = console.forPlayers().get("alert.mspt-high", 60, 50);
+        String text = PlainTextComponentSerializer.plainText().serialize(c);
+        assertTrue(text.startsWith("⚠ ") && text.endsWith("[Causes]"), text);
+        assertTrue(c.toString().contains("/tc perf"), c.toString());
+        text = PlainTextComponentSerializer.plainText().serialize(console.get("alert.mspt-high", 60, 50));
+        assertTrue(!text.contains("⚠") && text.endsWith("(/tc perf)"), text);
+    }
+
+    @Test
+    void everyMessageParses() throws IOException {
+        Pattern left = Pattern.compile("</?(ok|warn|no|info|row|cmd|suggest|button|fill|gray|dark_gray|dark_aqua|white|green"
+                + "|red|yellow|gold|aqua|b|bold|newline)\\b[^ ]*>|\\{\\d");
+        for (String lang : new String[]{"en", "ja"}) {
+            Messages m = new Messages(lang);
+            for (String key : load("messages.properties").stringPropertyNames()) {
+                Object[] args = new Object[9];
+                Arrays.fill(args, "green"); // some messages take a colour's name
+                String text = PlainTextComponentSerializer.plainText().serialize(m.forPlayers().get(key, args));
+                assertTrue(!left.matcher(text).find(), lang + " " + key + ": " + text);
+                if (m.raw(key).contains("<{")) continue; // a colour as an argument: only for chat
+                text = m.plain(key, args);
+                assertTrue(!left.matcher(text).find(), lang + " " + key + ": " + text);
+            }
+        }
     }
 
     @Test
