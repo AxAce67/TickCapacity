@@ -70,6 +70,7 @@ Both permissions default to operators.
 | Option | Default | |
 |---|---|---|
 | `language` | `auto` | `auto`, `en` or `ja` |
+| `update-check` | `true` | Tell admins and the console when a new version is out |
 | `estimation.comfortable-mspt` | `30.0` | Mean tick time considered smooth |
 | `estimation.limit-mspt` | `50.0` | Mean tick time at which 20 TPS breaks |
 | `benchmark.max-virtual-players` | `40` | Upper bound for the benchmark |
@@ -134,6 +135,7 @@ plugins/TickCapacity/
 - Java 21 or newer
 - Messages are in English and Japanese, in the language of each player's game. You can also set `language` in `config.yml`
 - Sends anonymous usage statistics (server version, number of players and the like) to [bStats](https://bstats.org). To turn it off, set `enabled: false` in `plugins/bStats/config.yml`
+- Asks [CraftShelf](https://shelf.aki.sh) twice a day whether a new version is out. It sends only the versions of this plugin and of Minecraft. To turn it off, set `update-check: false` in `config.yml`
 
 ## Compatibility
 

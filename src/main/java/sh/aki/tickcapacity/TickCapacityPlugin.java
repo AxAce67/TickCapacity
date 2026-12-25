@@ -106,6 +106,7 @@ public final class TickCapacityPlugin extends JavaPlugin {
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
                 event.registrar().register("tickcapacity", "TickCapacity performance & capacity tools",
                         List.of("tc"), command));
+        getServer().getPluginManager().registerEvents(new Updates(this), this);
         new Metrics(this, 36203);
     }
 

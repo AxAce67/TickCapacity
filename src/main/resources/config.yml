@@ -6,6 +6,10 @@
 # Message language: auto (each player's game language; the server's for the console), en, ja
 language: auto
 
+# Tell admins and the console when a new version is out. Asks shelf.aki.sh, the author's site, twice a day; nothing is
+# downloaded.
+update-check: true
+
 # Passive sampling during normal gameplay. This is the most accurate data source
 # for capacity estimation, because it measures your real players on your real world.
 sampling:
