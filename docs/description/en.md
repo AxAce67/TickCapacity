@@ -4,13 +4,13 @@ Measures how hard your server is working and estimates how many players fit. You
 
 ### How things are, and how many players fit
 
-![The /tc screen](https://shelf.aki.sh/media/ffd6222b972b894f8a376994a8a5e569b065ce641c801e7c83460c7e3c2b3932)
+![The /tc screen](../images/dashboard.webp)
 
 `/tc` shows how hard the server is working, the recommended number and the limit, and what to do next. The numbers come from normal play, and each one also says how sure it is.
 
 ### Try it before you open
 
-![A benchmark running](https://shelf.aki.sh/media/da9fdddb926011515043d1b053e0d3d042379d9d01173a1c5002b346898c3384)
+![A benchmark running](../images/benchmark.webp)
 
 Before your server opens, a benchmark can add virtual players instead. It runs in a world of its own and does not touch yours.
 
