@@ -17,14 +17,6 @@ Download: [CraftShelf](https://shelf.aki.sh/en/p/tickcapacity) · [GitHub Releas
 
 Measures how hard your server is working and estimates how many players fit. You get a recommended number, where the game is still smooth, and a limit, where 20 TPS can no longer be held. If there is not enough data, it says so.
 
-```
-━━━━ TickCapacity ━━━━
-● Smooth  TPS 20.0 · load 24%
-Players 12 / rec. 28 / limit 49 (medium)
-✔ No problems
-➤ ~2 more day(s) to high confidence [open]
-```
-
 <img src=".github/images/en/dashboard.jpg" width="100%" alt="The /tc screen">
 
 ## Features
@@ -85,9 +77,12 @@ Both permissions default to operators.
 `/tc monitor` shows `TPS 20.0 | MSPT 12.3 ms | 14/28` (online / recommended) in the boss bar, action bar
 and/or tab list. Benchmark progress can use the same displays.
 
-Alerts go to online admins, the console and optionally a Discord webhook when tick time stays high, when
-it recovers, and when the player count passes the recommended or limit estimate (only with medium or
-better confidence). `/tc admin alert-test` sends a test alert.
+Admins who are online and the console are told in these cases, and Discord too if you set it up:
+
+- Lag goes on for a while, and when it is over
+- There are more players than the recommended number or the limit (only with medium or better confidence)
+
+`/tc admin alert-test` sends a test alert.
 
 ## How the estimate works
 
