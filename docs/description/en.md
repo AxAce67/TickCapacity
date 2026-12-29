@@ -1,24 +1,34 @@
-Measures how hard your server is working and estimates how many players fit. You get a recommended number, where the game is still smooth, and a limit, where 20 TPS can no longer be held. If there is not enough data, it says so.
+Use `/tc` to estimate how many players your server can handle based on normal play. It shows a recommended player count for smooth play and a separate estimate of when the server will fall below 20 TPS.
 
 ## What it shows
 
-### How things are, and how many players fit
+### Read the estimate
 
 ![The /tc screen](../images/dashboard.webp)
 
-`/tc` shows how hard the server is working, the recommended number and the limit, and what to do next. The numbers come from normal play, and each one also says how sure it is.
+Check the confidence shown beside the estimate. If there is too little data, let people play as usual and check `/tc` again after a few days with different numbers of players online.
 
-### Try it before you open
+### Test before opening the server
 
-![A benchmark running](../images/benchmark.webp)
+![Preparing terrain for successive benchmark stages](../images/bench-en.gif)
 
-Before your server opens, a benchmark can add virtual players instead. It runs in a world of its own and does not touch yours.
+When the server is empty, run `/tc bench start` to add virtual players in a separate test world. They put less load on the server than real players, so treat the result as a starting point.
 
-### Report
+### Read the confidence level
+
+![The test reaches nine virtual players and finishes with low confidence](../images/benchmark.gif)
+
+We shortened each stage to nine seconds and added three virtual players at a time. The final count of ten includes one camera account and nine virtual players. The test never reached the tick time limit, so the estimate of 235 players has low confidence.
+
+### Save a report
 
 ![The report: how many players the server can take](https://shelf.aki.sh/media/db6c5547e4b93b14cc246ed34dcc521d3d1fe57afdd3d83085012ce4baf8c0e5)
 
-Write a report with charts to a file.
+Run `/tc report` to save an HTML report with charts and a Markdown file. Save a report before and after changing a setting to compare the results.
+
+### Lag only in the evening?
+
+Use `/tc capacity details` to compare times of day. During the next busy period, open `/tc perf` to see which worlds take the most processing time before you change the player limit.
 
 ## Features
 
@@ -30,7 +40,7 @@ Write a report with charts to a file.
 
 1. Put the jar in `plugins/` and start the server. After 3 minutes it records a sample every 10 seconds.
 2. Type `/tc` in the game. The last line tells you what to do next. Only operators can use it.
-3. Then just play as usual. After a few days the numbers are reliable.
+3. Then just play as usual. Check back after a few days to see how the estimates change.
 
 If you cannot wait, run `/tc bench start` while nobody is online. It gives a rough number in 3 to 6 minutes. Virtual players are lighter than real ones, so a few days of real play tell you more.
 

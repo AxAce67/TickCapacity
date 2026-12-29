@@ -15,13 +15,13 @@ Measures your server and estimates how many players it can hold (Minecraft plugi
 
 Download: [CraftShelf](https://shelf.aki.sh/en/p/tickcapacity) · [GitHub Releases](https://github.com/AxAce67/TickCapacity/releases)
 
-Measures how hard your server is working and estimates how many players fit. You get a recommended number, where the game is still smooth, and a limit, where 20 TPS can no longer be held. If there is not enough data, it says so.
+Use `/tc` to estimate how many players your server can handle based on normal play. It shows a recommended player count for smooth play and a separate estimate of when the server will fall below 20 TPS.
 
 <img src=".github/images/en/dashboard.jpg" width="100%" alt="The /tc screen">
 
 ## Features
 
-- Works out the number from normal play. Each number also says how sure it is
+- Estimates capacity from normal play and shows a confidence rating for each estimate
 - Before your server opens, a benchmark can add virtual players instead. It runs in a world of its own and does not touch yours
 - Shows what is causing lag and what you could do about it
 - Keeps TPS and player counts on screen in the boss bar, action bar or tab list
@@ -32,9 +32,36 @@ Measures how hard your server is working and estimates how many players fit. You
 
 1. Put the jar in `plugins/` and start the server. After 3 minutes it records a sample every 10 seconds.
 2. Type `/tc` in the game. The last line tells you what to do next. Only operators can use it.
-3. Then just play as usual. After a few days the numbers are reliable.
+3. Then just play as usual. Check back after a few days to see how the estimates change.
 
 If you cannot wait, run `/tc bench start` while nobody is online. It gives a rough number in 3 to 6 minutes. Virtual players are lighter than real ones, so a few days of real play tell you more.
+
+### Before raising the player cap
+
+Run `/tc capacity details` to compare estimates by time of day and play style. If lag only appears at peak hours, check `/tc perf` during that window to compare tick times and load across worlds.
+
+### Compare the forecast with live play
+
+| When | What to check |
+|---|---|
+| Before launch | Run `/tc bench start` on an empty server for a first estimate |
+| After launch | Once the server has seen different player counts, use `/tc capacity details` to compare play styles |
+| Before changing the player limit | Save a charted HTML report and a Markdown copy with `/tc report` |
+
+![Preparing terrain for successive benchmark stages](docs/images/bench-en.gif)
+
+### Read the confidence level
+
+We added three virtual players at a time up to nine. The server never reached the tick time limit, so the result has low confidence. The estimate of 235 players goes well beyond the nine tested.
+
+We measured each stage for nine seconds. The final count of ten includes the camera account. Normally, run `/tc bench start` on an empty server and compare the estimate with `/tc` during busy hours after launch.
+
+<details>
+<summary>Watch · Read the confidence level</summary>
+
+![The test reaches nine virtual players and finishes with low confidence](docs/images/benchmark.gif)
+
+</details>
 
 ## Commands and permissions
 
