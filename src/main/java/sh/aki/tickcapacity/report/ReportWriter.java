@@ -50,12 +50,39 @@ public final class ReportWriter {
     public static Written write(Path dir, ReportData d, Messages m) throws IOException {
         Files.createDirectories(dir);
         LocalDateTime now = LocalDateTime.now();
-        String base = "report-" + now.format(FILE_TS);
-        Path md = dir.resolve(base + ".md");
-        Path html = dir.resolve(base + ".html");
-        Files.writeString(md, markdown(d, m, now), StandardCharsets.UTF_8);
-        Files.writeString(html, HtmlReport.render(d, m, now), StandardCharsets.UTF_8);
-        return new Written(md, html);
+        return writePair(dir, now, m.locale(), markdown(d, m, now), HtmlReport.render(d, m, now));
+    }
+
+    static Written writePair(Path dir, LocalDateTime now, Locale language, String markdown, String html) throws IOException {
+        String prefix = "report-" + now.format(FILE_TS) + "-" + language.toLanguageTag();
+        for (int i = 0; ; i++) {
+            String base = i == 0 ? prefix : prefix + "-" + i;
+            Path md = dir.resolve(base + ".md");
+            Path page = dir.resolve(base + ".html");
+            try {
+                Files.createFile(md);
+            } catch (java.nio.file.FileAlreadyExistsException taken) {
+                continue;
+            }
+            try {
+                Files.createFile(page);
+            } catch (java.nio.file.FileAlreadyExistsException taken) {
+                Files.delete(md);
+                continue;
+            } catch (IOException e) {
+                Files.delete(md);
+                throw e;
+            }
+            try {
+                Files.writeString(md, markdown, StandardCharsets.UTF_8);
+                Files.writeString(page, html, StandardCharsets.UTF_8);
+                return new Written(md, page);
+            } catch (IOException e) {
+                Files.deleteIfExists(md);
+                Files.deleteIfExists(page);
+                throw e;
+            }
+        }
     }
 
     /** The estimate the headline is about, if there is one worth stating. */

@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.1 - 2026-12-30
+
+### Fixed
+
+- Preparing the spawn area for a new benchmark world could briefly freeze the server
+- A change in player count during a benchmark could skew the estimate
+- Older valid results could be missed when several recent benchmarks had stopped early
+- Reports written in the same second could overwrite one another
+
 ## 0.2.0 - 2026-12-25
 
 ### Added

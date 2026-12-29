@@ -1,5 +1,6 @@
 package sh.aki.tickcapacity.bench;
 
+import net.kyori.adventure.util.TriState;
 import org.bukkit.Chunk;
 import org.bukkit.Difficulty;
 import org.bukkit.Server;
@@ -101,6 +102,8 @@ final class BenchmarkWorld {
                 .seed(seed)
                 .environment(World.Environment.NORMAL)
                 .type(WorldType.NORMAL)
+                // Virtual players load their own chunks. Preparing spawn here stalls the server thread.
+                .keepSpawnLoaded(TriState.FALSE)
                 .generateStructures(false)); // villages would add villagers we do not control
         if (world == null) {
             return null;

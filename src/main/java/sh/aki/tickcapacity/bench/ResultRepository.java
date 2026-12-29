@@ -10,7 +10,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -49,12 +49,16 @@ public final class ResultRepository {
         }
         Files.createDirectories(dir);
         Path target = dir.resolve(result.id() + ".json");
-        Path tmp = dir.resolve(result.id() + ".json.tmp");
-        try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-            GSON.toJson(result, w);
+        Path tmp = Files.createTempFile(dir, result.id(), ".tmp");
+        try {
+            try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+                GSON.toJson(result, w);
+            }
+            Files.move(tmp, target);
+            return target;
+        } finally {
+            Files.deleteIfExists(tmp);
         }
-        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        return target;
     }
 
     public Optional<BenchmarkResult> load(String id) {
@@ -98,8 +102,9 @@ public final class ResultRepository {
 
     /** Skips runs that were cancelled too early to give an estimate. */
     public Optional<BenchmarkResult> latestUsable() {
-        return listIds().stream().limit(20).map(this::load).flatMap(Optional::stream)
-                .filter(r -> r.estimate() != null && r.estimate().confidence()
+        return listIds().stream().map(this::load).flatMap(Optional::stream)
+                .filter(r -> r.estimate() != null && r.estimate().confidence() != null
+                        && r.estimate().confidence()
                         != sh.aki.tickcapacity.core.estimate.Confidence.INSUFFICIENT)
                 .findFirst();
     }

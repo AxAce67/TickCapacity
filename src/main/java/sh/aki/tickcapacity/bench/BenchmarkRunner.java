@@ -64,13 +64,8 @@ public final class BenchmarkRunner {
     // Memory: plan up to MEMORY_BUDGET of the heap; treat sustained high usage as the limit;
     // stop at once if the heap is practically full.
     private static final double MEMORY_BUDGET = 0.85;
-    private static final double MEMORY_USED_LIMIT = 0.90;
-    private static final double MEMORY_AFTER_GC_LIMIT = 0.80;
-    private static final int MEMORY_SUSTAIN_SECONDS = 10;
-    private static final double MEMORY_CRITICAL = 0.97;
-    private static final int MEMORY_CRITICAL_SECONDS = 3;
 
-    private static final DateTimeFormatter ID_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss");
+    private static final DateTimeFormatter ID_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss-SSSSSSSSS");
 
     private final Plugin plugin;
     private final Server server;
@@ -105,8 +100,7 @@ public final class BenchmarkRunner {
     private boolean limitReached;
     private boolean memoryLimited;
     private boolean betweenRuns;
-    private int highMemorySeconds;
-    private int criticalMemorySeconds;
+    private HeapPressure pressure;
     private final List<StageResult> stages = new ArrayList<>();
 
     // per run
@@ -251,8 +245,7 @@ public final class BenchmarkRunner {
         this.limitReached = false;
         this.memoryLimited = false;
         this.betweenRuns = false;
-        this.highMemorySeconds = 0;
-        this.criticalMemorySeconds = 0;
+        this.pressure = new HeapPressure();
         this.moving = config.movementBlocksPerSecond() > 0;
         this.earActive = ActivationRangeCheck.isActive(Path.of("spigot.yml"), config.worldName());
         stages.clear();
@@ -456,19 +449,15 @@ public final class BenchmarkRunner {
         }
         double used = jvm.heapUsedRatio();
         double afterGc = jvm.heapAfterGcRatio();
-        criticalMemorySeconds = used >= MEMORY_CRITICAL ? criticalMemorySeconds + 1 : 0;
-        if (criticalMemorySeconds >= MEMORY_CRITICAL_SECONDS) {
+        HeapPressure.Level level = pressure.sample(used, afterGc);
+        if (level == HeapPressure.Level.CRITICAL) {
             logMemory("critical", used, afterGc);
             memoryLimited = true;
             finish(BenchmarkResult.Status.LIMIT_REACHED, "bench.reason.memory-limit", false);
             return false;
         }
-        // A pool's after-GC figure can be stale, so it has to agree with current usage for a while.
-        boolean high = used >= MEMORY_USED_LIMIT && (Double.isNaN(afterGc) || afterGc >= MEMORY_AFTER_GC_LIMIT);
-        highMemorySeconds = high ? highMemorySeconds + 1 : 0;
-        if (highMemorySeconds >= MEMORY_SUSTAIN_SECONDS) {
+        if (level == HeapPressure.Level.SUSTAINED) {
             logMemory("pressure", used, afterGc);
-            highMemorySeconds = 0;
             memoryLimited = true;
             return hitLimit("bench.reason.memory-limit", false);
         }
@@ -496,10 +485,11 @@ public final class BenchmarkRunner {
 
     /** @return true if someone joined and the benchmark was stopped for them */
     private boolean stopForPlayers() {
-        if (!config.requireEmptyServer() || force || othersOnline(initiator) == 0) {
-            return false;
-        }
-        finish(BenchmarkResult.Status.ABORTED, "bench.reason.player-joined", false);
+        String reason = populationChange(realPlayers, server.getOnlinePlayers().size(),
+                config.requireEmptyServer() && !force && othersOnline(initiator) > 0);
+        if (reason == null) return false;
+        // Completed stages share one real-player baseline. Never include a window spanning two populations.
+        finish(BenchmarkResult.Status.ABORTED, reason, false);
         return true;
     }
 
@@ -556,7 +546,9 @@ public final class BenchmarkRunner {
             removeAllLoad();
             currentRun++;
             betweenRuns = true;
+            var previous = ctx;
             benchWorld.letGo(ctx.world, () -> {
+                if (!isRunning() || ctx != previous || !betweenRuns) return;
                 betweenRuns = false;
                 startRun();
             });
@@ -675,5 +667,10 @@ public final class BenchmarkRunner {
             ui.showRunning(config.progressDisplay(), phase, realPlayers + players.size(),
                     recent.isEmpty() ? 0 : recent.meanMs(), thresholds, progress, currentRun + 1, repetitions);
         }
+    }
+
+    static String populationChange(int initial, int online, boolean unexpectedGuest) {
+        if (unexpectedGuest) return "bench.reason.player-joined";
+        return initial == online ? null : "bench.reason.population-changed";
     }
 }

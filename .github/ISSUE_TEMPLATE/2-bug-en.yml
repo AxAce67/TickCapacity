@@ -23,7 +23,7 @@ body:
     attributes:
       label: "TickCapacity version"
       description: "`/version TickCapacity` shows it."
-      placeholder: "0.2.0"
+      placeholder: "0.2.1"
     validations:
       required: true
   - type: input
