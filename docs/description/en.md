@@ -4,7 +4,7 @@ Use `/tc` to estimate how many players your server can handle based on normal pl
 
 ### Read the estimate
 
-![The /tc screen](../images/dashboard.webp)
+![The /tc screen](../images/dashboard-en.webp)
 
 Check the confidence shown beside the estimate. If there is too little data, let people play as usual and check `/tc` again after a few days with different numbers of players online.
 
@@ -16,13 +16,13 @@ When the server is empty, run `/tc bench start` to add virtual players in a sepa
 
 ### Read the confidence level
 
-![The test reaches nine virtual players and finishes with low confidence](../images/benchmark.gif)
+![The test reaches nine virtual players and finishes with low confidence](../images/benchmark-en.gif)
 
-We shortened each stage to nine seconds and added three virtual players at a time. The final count of ten includes one camera account and nine virtual players. The test never reached the tick time limit, so the estimate of 235 players has low confidence.
+We shortened each stage to nine seconds and added three virtual players at a time. The final count of ten includes one camera account and nine virtual players. The test never reached the tick time limit, so the estimate of 83 players has low confidence.
 
 ### Save a report
 
-![The report: how many players the server can take](https://shelf.aki.sh/media/db6c5547e4b93b14cc246ed34dcc521d3d1fe57afdd3d83085012ce4baf8c0e5)
+![The report: how many players the server can take](../images/report-en.webp)
 
 Run `/tc report` to save an HTML report with charts and a Markdown file. Save a report before and after changing a setting to compare the results.
 
