@@ -52,9 +52,9 @@ Run `/tc capacity details` to compare estimates by time of day and play style. I
 
 ### Read the confidence level
 
-We added three virtual players at a time up to nine. The server never reached the tick time limit, so the result has low confidence. The estimate of 83 players goes well beyond the nine tested.
+We added three virtual players at a time and measured each stage for nine seconds. The last stage had ten players, including the camera account.
 
-We measured each stage for nine seconds. The final count of ten includes the camera account. Normally, run `/tc bench start` on an empty server and compare the estimate with `/tc` during busy hours after launch.
+The server stayed below the tick time limit. Here, `∞` means the test could not estimate a limit. Use the ten observed players as a starting point. Compare the result with `/tc` during busy hours after launch.
 
 <details>
 <summary>Watch · Read the confidence level</summary>

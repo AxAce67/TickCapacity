@@ -18,13 +18,13 @@ When the server is empty, run `/tc bench start` to add virtual players in a sepa
 
 ![The test reaches nine virtual players and finishes with low confidence](../images/benchmark-en.gif)
 
-We shortened each stage to nine seconds and added three virtual players at a time. The final count of ten includes one camera account and nine virtual players. The test never reached the tick time limit, so the estimate of 83 players has low confidence.
+The last stage had nine virtual players and one camera account. We measured each stage for nine seconds. The server stayed below the tick time limit, so the test could not tell how many more players would fit. That’s what `∞` means here.
 
 ### Save a report
 
 ![The report: how many players the server can take](../images/report-en.webp)
 
-Run `/tc report` to save an HTML report with charts and a Markdown file. Save a report before and after changing a setting to compare the results.
+The chart shows a separate run. Run `/tc report` to save an HTML report with charts and a Markdown file. Save a report before and after changing a setting to compare the results.
 
 ### Lag only in the evening?
 
