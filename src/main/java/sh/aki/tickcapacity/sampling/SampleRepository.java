@@ -69,13 +69,20 @@ public final class SampleRepository {
     }
 
     public List<Sample> loadRecentDays(int days) {
-        LocalDate from = LocalDate.now(zone).minusDays(days - 1L);
+        Instant now = Instant.now();
+        LocalDate today = LocalDate.ofInstant(now, zone);
+        LocalDate from = today.minusDays(days - 1L);
+        long start = from.atStartOfDay(zone).toInstant().toEpochMilli();
         List<Sample> out = new ArrayList<>();
         for (Path file : files()) {
             LocalDate d = dateOf(file);
-            if (d != null && !d.isBefore(from)) {
+            if (d != null && d.isAfter(today)) {
+                logger.warning("Ignoring future sample file " + file);
+            } else if (d != null && !d.isBefore(from)) {
                 try (Stream<String> lines = Files.lines(file, StandardCharsets.UTF_8)) {
-                    lines.map(SampleCsv::decode).flatMap(java.util.Optional::stream).forEach(out::add);
+                    lines.map(SampleCsv::decode).flatMap(java.util.Optional::stream)
+                            .filter(s -> s.epochMillis() >= start && s.epochMillis() <= now.toEpochMilli())
+                            .forEach(out::add);
                 } catch (IOException | java.io.UncheckedIOException e) {
                     logger.log(Level.WARNING, "Could not read " + file, e);
                 }
@@ -86,7 +93,7 @@ public final class SampleRepository {
     }
 
     public void purge(int retentionDays) {
-        LocalDate cutoff = LocalDate.now(zone).minusDays(retentionDays);
+        LocalDate cutoff = LocalDate.now(zone).minusDays(Math.max(1, retentionDays) - 1L);
         for (Path file : files()) {
             LocalDate d = dateOf(file);
             if (d != null && d.isBefore(cutoff)) {

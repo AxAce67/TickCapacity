@@ -46,11 +46,15 @@ public final class SampleCsv {
             return Optional.empty();
         }
         try {
-            TickSummary ticks = new TickSummary(Integer.parseInt(c[3]), dbl(c[4]), dbl(c[5]), dbl(c[6]), dbl(c[7]),
-                    dbl(c[8]), dbl(c[9]));
-            return Optional.of(new Sample(
-                    Long.parseLong(c[0]), Long.parseLong(c[1]), Integer.parseInt(c[2]), ticks,
-                    dbl(c[10]), dbl(c[11]), dbl(c[12]), dbl(c[13]),
+            long time = Long.parseLong(c[0]);
+            long interval = Long.parseLong(c[1]);
+            int players = Integer.parseInt(c[2]);
+            if (time < 0 || interval <= 0 || players < 0) return Optional.empty();
+            TickSummary ticks = new TickSummary(Integer.parseInt(c[3]), timing(c[4]), timing(c[5]), timing(c[6]),
+                    timing(c[7]), timing(c[8]), timing(c[9]));
+            if (ticks.ticks() < 0 || ticks.ticks() > 0 && !Double.isFinite(ticks.meanMs())) return Optional.empty();
+            return Optional.of(new Sample(time, interval, players, ticks,
+                    timing(c[10]), dbl(c[11]), dbl(c[12]), dbl(c[13]),
                     Long.parseLong(c[14]), Long.parseLong(c[15]), Long.parseLong(c[16]), Long.parseLong(c[17]),
                     Integer.parseInt(c[18]), Integer.parseInt(c[19]), Integer.parseInt(c[20]),
                     c.length > 21 && !c[21].isEmpty() ? Integer.parseInt(c[21]) : -1));
@@ -66,7 +70,16 @@ public final class SampleCsv {
         return String.format(Locale.ROOT, "%.4f", v);
     }
 
+    private static double timing(String value) {
+        double parsed = dbl(value);
+        if (parsed < 0) throw new NumberFormatException("negative sample time");
+        return parsed;
+    }
+
     private static double dbl(String s) {
-        return s.isEmpty() ? Double.NaN : Double.parseDouble(s);
+        if (s.isEmpty()) return Double.NaN;
+        double v = Double.parseDouble(s);
+        if (!Double.isFinite(v)) throw new NumberFormatException("non-finite sample");
+        return v;
     }
 }

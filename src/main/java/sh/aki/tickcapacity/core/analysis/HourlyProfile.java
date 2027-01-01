@@ -24,7 +24,7 @@ public record HourlyProfile(List<Hour> hours, int samples) {
         }
         int used = 0;
         for (Sample s : samples) {
-            if (s.ticks().ticks() == 0 || Double.isNaN(s.ticks().meanMs())) {
+            if (s.ticks().ticks() <= 0 || !Double.isFinite(s.ticks().meanMs()) || s.ticks().meanMs() < 0) {
                 continue;
             }
             int hour = Instant.ofEpochMilli(s.epochMillis()).atZone(zone).getHour();
@@ -41,7 +41,7 @@ public record HourlyProfile(List<Hour> hours, int samples) {
             double avg = b.stream().mapToInt(Sample::players).average().orElse(0);
             int max = b.stream().mapToInt(Sample::players).max().orElse(0);
             double mspt = Stats.median(b.stream().mapToDouble(s -> s.ticks().meanMs()).toArray());
-            double[] p95 = b.stream().mapToDouble(s -> s.ticks().p95Ms()).filter(v -> !Double.isNaN(v)).toArray();
+            double[] p95 = b.stream().mapToDouble(s -> s.ticks().p95Ms()).filter(v -> Double.isFinite(v) && v >= 0).toArray();
             hours.add(new Hour(h, b.size(), avg, max, mspt, p95.length > 0 ? Stats.median(p95) : Double.NaN));
         }
         return new HourlyProfile(List.copyOf(hours), used);

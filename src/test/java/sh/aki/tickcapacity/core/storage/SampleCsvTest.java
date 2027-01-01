@@ -39,4 +39,11 @@ class SampleCsvTest {
         assertTrue(SampleCsv.decode("1,2,3").isEmpty());
         assertTrue(SampleCsv.decode("a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u").isEmpty());
     }
+
+    @Test
+    void brokenTimes() {
+        for (String value : java.util.List.of("Infinity", "NaN", "-1", "")) {
+            assertTrue(SampleCsv.decode("1,1000,1,20," + value + ",1,2,3,4,5,20,1,1,1,1,1,1,1,1,1,1").isEmpty());
+        }
+    }
 }

@@ -36,4 +36,14 @@ class SampleRepositoryTest {
         assertEquals(java.util.List.of(3, 4, 5),
                 restarted.loadRecentDays(2).stream().map(Sample::players).sorted().toList());
     }
+
+    @Test
+    void futureFilesAndFutureRowsAreIgnored(@TempDir Path dir) throws IOException {
+        var today = java.time.LocalDate.now();
+        var repo = new SampleRepository(dir, Logger.getAnonymousLogger());
+        String row = sh.aki.tickcapacity.core.storage.SampleCsv.encode(sample(5));
+        Files.writeString(dir.resolve(today.plusDays(1) + ".csv"), row);
+        Files.writeString(dir.resolve(today + ".csv"), row.replaceFirst("^[0-9]+", Long.toString(Long.MAX_VALUE)));
+        assertEquals(0, repo.loadRecentDays(1).size());
+    }
 }
